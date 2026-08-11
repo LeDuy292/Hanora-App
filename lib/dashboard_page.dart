@@ -498,32 +498,281 @@ class _DashboardPageState extends State<DashboardPage>
                   _buildWelcomeCard(levelProgressPercent),
                   const SizedBox(height: 16),
 
-                  // 2. 2X2 STATS GRID
+                  // 2. HERO CONTINUE LEARNING CARD
+                  _buildContinueLearningHeroCard(),
+                  const SizedBox(height: 16),
+
+                  // 3. QUICK ACTION CARDS GRID
+                  _buildQuickActionGrid(),
+                  const SizedBox(height: 16),
+
+                  // 4. 2X2 STATS GRID
                   _buildStatsGrid(),
                   const SizedBox(height: 16),
 
-                  // 3. MAIN DASHBOARD CONTENT GRID (Goal & Weekly Calendar)
+                  // 5. MAIN DASHBOARD CONTENT GRID (Goal & Weekly Calendar)
                   _buildGoalAndTimerSection(progressPercent, totalMinsToday),
                   const SizedBox(height: 16),
 
-                  // 4. WEEKLY STREAK CARD WITH MASCOT
+                  // 6. WEEKLY STREAK CARD WITH MASCOT
                   _buildStreakMascotCard(),
                   const SizedBox(height: 16),
 
-                  // 5. VOCABULARY GROWTH CHART
+                  // 7. VOCABULARY GROWTH CHART
                   _buildGrowthChartSection(),
                   const SizedBox(height: 16),
 
-                  // 6. LEADERBOARD & REWARDS
+                  // 8. LEADERBOARD & REWARDS
                   _buildLeaderboardSection(),
                   const SizedBox(height: 16),
 
-                  // 7. TROPHY ROOM / ACHIEVEMENTS
+                  // 9. TROPHY ROOM / ACHIEVEMENTS
                   _buildAchievementsSection(),
                   const SizedBox(height: 24),
                 ],
               ),
             ),
+    );
+  }
+
+  // Hero Continue Learning CTA Card
+  Widget _buildContinueLearningHeroCard() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 390;
+        final content = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.play_circle_fill, color: Colors.white, size: 14),
+                  SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'TIẾP TỤC HỌC TẬP',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Luyện tập Từ vựng SRS & Đọc hiểu',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '$_reviewToday từ vựng đang chờ bạn ôn tập hôm nay',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+            ),
+          ],
+        );
+        final action = ElevatedButton(
+          onPressed: () => DefaultTabController.of(context).animateTo(1),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: const Color(0xFF2563EB),
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          child: const Text(
+            'Học ngay',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+        );
+
+        return Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [content, const SizedBox(height: 14), action],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: content),
+                    const SizedBox(width: 12),
+                    action,
+                  ],
+                ),
+        );
+      },
+    );
+  }
+
+  // Quick Action Grid (Reader, Flashcards, Quiz, Pronunciation)
+  Widget _buildQuickActionGrid() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(left: 4, bottom: 10),
+          child: Text(
+            'KHÁM PHÁ CÔNG CỤ HỌC',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              color: Color(0xFF64748B),
+              letterSpacing: 1.0,
+            ),
+          ),
+        ),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          mainAxisExtent: 120,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            _buildQuickActionCard(
+              title: 'Smart Reader',
+              subtitle: 'Đọc PDF & OCR chú thích',
+              icon: Icons.picture_as_pdf_rounded,
+              color: const Color(0xFF2563EB),
+              bgColor: const Color(0xFFEFF6FF),
+              onTap: () {
+                Navigator.pushNamed(context, '/reader');
+              },
+            ),
+            _buildQuickActionCard(
+              title: 'Luyện Phát Âm',
+              subtitle: 'Đánh giá AI giọng nói',
+              icon: Icons.mic_rounded,
+              color: const Color(0xFFF43F5E),
+              bgColor: const Color(0xFFFFF1F2),
+              onTap: () {
+                Navigator.pushNamed(context, '/pronunciation');
+              },
+            ),
+            _buildQuickActionCard(
+              title: 'Kiểm tra AI',
+              subtitle: 'Quiz đánh giá năng lực',
+              icon: Icons.bolt_rounded,
+              color: const Color(0xFF7C3AED),
+              bgColor: const Color(0xFFF5F3FF),
+              onTap: () {
+                Navigator.pushNamed(context, '/quiz');
+              },
+            ),
+            _buildQuickActionCard(
+              title: 'Bảng Xếp Hạng',
+              subtitle: 'Thứ hạng & XP học tập',
+              icon: Icons.emoji_events_rounded,
+              color: const Color(0xFFF59E0B),
+              bgColor: const Color(0xFFFFFBEB),
+              onTap: () {
+                Navigator.pushNamed(context, '/leaderboard');
+              },
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuickActionCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required Color bgColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFF1F5F9)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1E293B),
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: Color(0xFF94A3B8),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -652,7 +901,7 @@ class _DashboardPageState extends State<DashboardPage>
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          childAspectRatio: 2.2,
+          mainAxisExtent: 76,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [
@@ -1264,8 +1513,9 @@ class _DashboardPageState extends State<DashboardPage>
                       'CN',
                     ];
                     final bool completed = _activeDays[index];
-                    final bool isToday = index == 2; // Simulated T4 today
-                    final bool isPast = index < 2;
+                    final int todayIndex = DateTime.now().weekday - 1;
+                    final bool isToday = index == todayIndex;
+                    final bool isPast = index < todayIndex;
 
                     Color circleColor;
                     Widget iconWidget;
@@ -1284,16 +1534,21 @@ class _DashboardPageState extends State<DashboardPage>
                         color: Color(0xFFFFC7C7),
                         size: 16,
                       );
+                    } else if (isToday) {
+                      circleColor = Colors.orange.withValues(alpha: 0.25);
+                      iconWidget = const Icon(
+                        Icons.local_fire_department_rounded,
+                        color: Colors.orangeAccent,
+                        size: 16,
+                      );
                     } else {
                       circleColor = Colors.white.withValues(alpha: 0.05);
-                      iconWidget = Text(
-                        dayLabels[index],
-                        style: TextStyle(
-                          color: isToday ? Colors.white : Colors.white70,
-                          fontSize: 11,
-                          fontWeight: isToday
-                              ? FontWeight.w900
-                              : FontWeight.normal,
+                      iconWidget = Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: Colors.white30,
+                          shape: BoxShape.circle,
                         ),
                       );
                     }
@@ -1316,10 +1571,12 @@ class _DashboardPageState extends State<DashboardPage>
                         const SizedBox(height: 4),
                         Text(
                           dayLabels[index],
-                          style: const TextStyle(
-                            color: Colors.white70,
+                          style: TextStyle(
+                            color: isToday ? Colors.white : Colors.white70,
                             fontSize: 9,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: isToday
+                                ? FontWeight.w900
+                                : FontWeight.bold,
                           ),
                         ),
                       ],
@@ -1928,7 +2185,7 @@ class _DashboardPageState extends State<DashboardPage>
             physics: const NeverScrollableScrollPhysics(),
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
-            childAspectRatio: 1.5,
+            mainAxisExtent: 120,
             children: _achievements.map((achievement) {
               final bool unlocked = achievement['unlocked'];
               final IconData icon = achievement['icon'];
