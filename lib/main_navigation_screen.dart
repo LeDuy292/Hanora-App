@@ -19,6 +19,7 @@ import 'services/admin_api.dart';
 import 'services/flashcard_api.dart';
 import 'services/auth_api.dart';
 import 'utils.dart';
+import 'main.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   final String? userName;
@@ -170,45 +171,56 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void _showLogoutDialog() {
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: const Color(0xFFFDFBF7),
+          backgroundColor: Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF1E293B)
+              : Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
           ),
-          title: const Text(
-            'Đăng xuất',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF5C2A25),
-            ),
+          title: Row(
+            children: const [
+              Icon(Icons.logout_rounded, color: Color(0xFFEF4444)),
+              SizedBox(width: 10),
+              Text('Đăng xuất', style: TextStyle(fontWeight: FontWeight.bold)),
+            ],
           ),
-          content: const Text('Bạn có chắc chắn muốn đăng xuất khỏi Hanora?'),
+          content: const Text(
+            'Bạn có chắc chắn muốn đăng xuất khỏi ứng dụng Hanora?',
+          ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text(
                 'Hủy',
                 style: TextStyle(
-                  color: Color(0xFF7E746B),
+                  color: Colors.grey,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ),
             ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context); // close dialog
-                if (widget.onLogout != null) {
-                  widget.onLogout!();
-                } else {
-                  Navigator.pop(context);
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+                await AuthApi.logout();
+                if (mounted) {
+                  if (widget.onLogout != null) {
+                    widget.onLogout!();
+                  } else {
+                    Navigator.pushAndRemoveUntil(
+                      context,
+                      MaterialPageRoute(builder: (context) => LandingPage()),
+                      (route) => false,
+                    );
+                  }
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFAF382B),
+                backgroundColor: const Color(0xFFEF4444),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
               child: const Text(
@@ -259,13 +271,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           : const Color(0xFFFAF8FF),
       appBar: AppBar(
         backgroundColor: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
-        elevation: 0.5,
-        scrolledUnderElevation: 0,
+        elevation: 0,
+        scrolledUnderElevation: 0.5,
         leading: Builder(
           builder: (context) => IconButton(
             icon: Icon(
               Icons.menu_rounded,
-              color: _isDarkMode ? Colors.white70 : const Color(0xFF64748B),
+              color: _isDarkMode ? Colors.white70 : const Color(0xFF1E293B),
             ),
             onPressed: () {
               Scaffold.of(context).openDrawer();
@@ -276,13 +288,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.language, color: Color(0xFF2563EB), size: 24),
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.language_rounded,
+                color: Color(0xFF2563EB),
+                size: 20,
+              ),
+            ),
             const SizedBox(width: 8),
             RichText(
               text: TextSpan(
                 style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
                   fontFamily: 'Inter',
                   letterSpacing: -0.5,
                 ),
@@ -320,7 +343,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               );
             },
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       body: IndexedStack(index: _currentIndex, children: _pages),
@@ -328,6 +351,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       bottomNavigationBar: _buildCustomBottomNavigationBar(),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'hanora-ai-chat',
+        elevation: 4,
+        highlightElevation: 6,
         backgroundColor: const Color(0xFF2563EB),
         foregroundColor: Colors.white,
         onPressed: () {
@@ -336,294 +361,779 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             MaterialPageRoute(builder: (context) => const AiChatPage()),
           );
         },
-        icon: const Icon(Icons.auto_awesome_rounded),
+        icon: const Icon(Icons.auto_awesome_rounded, size: 18),
         label: const Text(
           'Hanora AI',
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.2,
+          ),
         ),
       ),
     );
   }
 
   Widget _buildSideDrawer(BuildContext context) {
-    final Color drawerBg = _isDarkMode ? const Color(0xFF1E293B) : Colors.white;
+    final Color drawerBg = _isDarkMode
+        ? const Color(0xFF0F172A)
+        : const Color(0xFFF1F5F9);
+    final Color cardBg = _isDarkMode ? const Color(0xFF1E293B) : Colors.white;
     final Color textColor = _isDarkMode
         ? Colors.white
-        : const Color(0xFF1E293B);
+        : const Color(0xFF0F172A);
+    final Color subTextColor = _isDarkMode
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
 
     return Drawer(
       backgroundColor: drawerBg,
-      child: ListView(
-        padding: EdgeInsets.zero,
+      elevation: 0,
+      width: 310,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(
+          topRight: Radius.circular(36),
+          bottomRight: Radius.circular(36),
+        ),
+      ),
+      child: Column(
         children: [
-          DrawerHeader(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+          // 1. Floating User Header Card with 28px Rounded Corners
+          Container(
+            margin: const EdgeInsets.fromLTRB(14, 48, 14, 8),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [
+                  Color(0xFF1E1B4B),
+                  Color(0xFF2563EB),
+                  Color(0xFF6D28D9),
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF2563EB).withValues(alpha: 0.35),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: Colors.white,
-                  child: Text(
-                    _currentUserName.isNotEmpty
-                        ? _currentUserName.substring(0, 1)
-                        : 'H',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF2563EB),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Mascot Avatar with 3D Ring
+                    Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: CircleAvatar(
+                            radius: 26,
+                            backgroundColor: const Color(0xFFEEF2FF),
+                            child: Text(
+                              _currentUserName.isNotEmpty
+                                  ? _currentUserName
+                                        .substring(0, 1)
+                                        .toUpperCase()
+                                  : 'H',
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF2563EB),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.white, width: 1.5),
+                          ),
+                          child: const Text(
+                            'LV 5',
+                            style: TextStyle(
+                              fontSize: 8,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                    // Dark Mode Switch Button
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          _isDarkMode = !_isDarkMode;
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _isDarkMode
+                                  ? Icons.wb_sunny_rounded
+                                  : Icons.nightlight_round,
+                              color: Colors.amber,
+                              size: 15,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _isDarkMode ? 'Sáng' : 'Tối',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Text(
                   _currentUserName,
                   style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
                     color: Colors.white,
+                    letterSpacing: -0.3,
                   ),
                 ),
-                const Text(
-                  'Học viên Hanora',
-                  style: TextStyle(fontSize: 11, color: Colors.white70),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    const Text(
+                      'Học viên Hanora Pro',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.white70,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (_isAdmin) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF59E0B),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'ADMIN',
+                          style: TextStyle(
+                            fontSize: 8,
+                            color: Colors.black87,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // XP Bar
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: const [
+                        Text(
+                          'Mục tiêu ngày',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Colors.white70,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          '350 / 500 XP',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Colors.amber,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: LinearProgressIndicator(
+                        value: 0.7,
+                        minHeight: 6,
+                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Color(0xFF10B981),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          ListTile(
-            leading: Icon(Icons.school_rounded, color: textColor),
-            title: Text(
-              'Học tập',
-              style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              _selectTab(0);
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.psychology_rounded, color: textColor),
-            title: Text(
-              'Ôn tập (SRS)',
-              style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              _selectTab(1);
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.menu_book_rounded, color: textColor),
-            title: Text(
-              'Sổ tay từ vựng',
-              style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              _selectTab(2);
-            },
-          ),
-          ListTile(
-            leading: const Icon(
-              Icons.cloud_upload_rounded,
-              color: Color(0xFF10B981),
-            ),
-            title: const Text(
-              'Tải lên tài liệu',
-              style: TextStyle(
-                color: Color(0xFF10B981),
-                fontWeight: FontWeight.bold,
+
+          // 2. Gamified Quick Stats Bar (XP / Streak / Vocab count)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(
+                      alpha: _isDarkMode ? 0.2 : 0.04,
+                    ),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _buildMiniStat(
+                    icon: Icons.bolt_rounded,
+                    value: '350',
+                    label: 'XP',
+                    color: Colors.amber,
+                  ),
+                  Container(
+                    width: 1,
+                    height: 22,
+                    color: _isDarkMode
+                        ? Colors.white12
+                        : const Color(0xFFE2E8F0),
+                  ),
+                  _buildMiniStat(
+                    icon: Icons.local_fire_department_rounded,
+                    value: '7 ngày',
+                    label: 'Streak',
+                    color: const Color(0xFFF97316),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 22,
+                    color: _isDarkMode
+                        ? Colors.white12
+                        : const Color(0xFFE2E8F0),
+                  ),
+                  _buildMiniStat(
+                    icon: Icons.collections_bookmark_rounded,
+                    value: '128',
+                    label: 'Từ vựng',
+                    color: const Color(0xFF10B981),
+                  ),
+                ],
               ),
             ),
-            subtitle: const Text(
-              'Tải lên PDF/Ảnh để phân tích',
-              style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const UploadPage()),
-              );
-            },
           ),
-          ListTile(
-            leading: const Icon(
-              Icons.picture_as_pdf_rounded,
-              color: Color(0xFF2563EB),
-            ),
-            title: const Text(
-              'Đọc PDF/Ảnh (Reader)',
-              style: TextStyle(
-                color: Color(0xFF2563EB),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            subtitle: const Text(
-              'OCR & Chú thích trực quan',
-              style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const ReaderPage()),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.mic_rounded, color: Color(0xFFF43F5E)),
-            title: const Text(
-              'Luyện phát âm AI',
-              style: TextStyle(
-                color: Color(0xFFF43F5E),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            subtitle: const Text(
-              'Đánh giá độ chuẩn xác giọng nói',
-              style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const PronunciationPage(),
+
+          const SizedBox(height: 4),
+
+          // 3. Floating Menu Items
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              children: [
+                _buildDrawerSectionTitle('TRANG CHÍNH', subTextColor),
+                _buildDrawerItem(
+                  icon: Icons.grid_view_rounded,
+                  title: 'Trang chủ',
+                  color: const Color(0xFF2563EB),
+                  isSelected: _currentIndex == 0,
+                  textColor: textColor,
+                  subTextColor: subTextColor,
+                  cardBg: cardBg,
+                  onTap: () {
+                    Navigator.pop(context);
+                    _selectTab(0);
+                  },
                 ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(
-              Icons.auto_awesome_rounded,
-              color: Color(0xFF7C3AED),
-            ),
-            title: const Text(
-              'Trợ lý Hanora AI',
-              style: TextStyle(
-                color: Color(0xFF7C3AED),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            subtitle: const Text(
-              'Hỏi đáp tiếng Trung với AI',
-              style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const AiChatPage()),
-              );
-            },
-          ),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
-          if (_isAdmin)
-            ListTile(
-              leading: const Icon(
-                Icons.admin_panel_settings_rounded,
-                color: Color(0xFF005BAC),
-              ),
-              title: const Text(
-                'Quản trị (Admin)',
-                style: TextStyle(
-                  color: Color(0xFF005BAC),
-                  fontWeight: FontWeight.bold,
+                _buildDrawerItem(
+                  icon: Icons.psychology_rounded,
+                  title: 'Ôn tập (SRS)',
+                  subtitle: 'Ghi nhớ lặp lại ngắt quãng',
+                  color: const Color(0xFF7C3AED),
+                  isSelected: _currentIndex == 1,
+                  textColor: textColor,
+                  subTextColor: subTextColor,
+                  cardBg: cardBg,
+                  badge: 'SRS',
+                  badgeColor: const Color(0xFF7C3AED),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _selectTab(1);
+                  },
                 ),
-              ),
-              subtitle: const Text(
-                'Quản lý hệ thống',
-                style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-              ),
+                _buildDrawerItem(
+                  icon: Icons.auto_stories_rounded,
+                  title: 'Sổ tay từ vựng',
+                  subtitle: 'Tra cứu & Quản lý bộ thẻ',
+                  color: const Color(0xFF10B981),
+                  isSelected: _currentIndex == 2,
+                  textColor: textColor,
+                  subTextColor: subTextColor,
+                  cardBg: cardBg,
+                  onTap: () {
+                    Navigator.pop(context);
+                    _selectTab(2);
+                  },
+                ),
+
+                const SizedBox(height: 10),
+                _buildDrawerSectionTitle(
+                  'CÔNG CỤ HỌC THÔNG MINH',
+                  subTextColor,
+                ),
+                _buildDrawerItem(
+                  icon: Icons.picture_as_pdf_rounded,
+                  title: 'Smart PDF Reader',
+                  subtitle: 'OCR & Tra từ bấm trực tiếp',
+                  color: const Color(0xFF2563EB),
+                  isSelected: false,
+                  textColor: textColor,
+                  subTextColor: subTextColor,
+                  cardBg: cardBg,
+                  badge: 'NEW',
+                  badgeColor: const Color(0xFF2563EB),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ReaderPage(),
+                      ),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.mic_rounded,
+                  title: 'Luyện phát âm AI',
+                  subtitle: 'Đánh giá độ chuẩn giọng nói',
+                  color: const Color(0xFFF43F5E),
+                  isSelected: false,
+                  textColor: textColor,
+                  subTextColor: subTextColor,
+                  cardBg: cardBg,
+                  badge: 'AI',
+                  badgeColor: const Color(0xFFF43F5E),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const PronunciationPage(),
+                      ),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.auto_awesome_rounded,
+                  title: 'Trợ lý Hanora AI',
+                  subtitle: 'Hỏi đáp ngữ pháp & từ vựng',
+                  color: const Color(0xFF8B5CF6),
+                  isSelected: false,
+                  textColor: textColor,
+                  subTextColor: subTextColor,
+                  cardBg: cardBg,
+                  badge: 'HOT',
+                  badgeColor: const Color(0xFF8B5CF6),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const AiChatPage(),
+                      ),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.quiz_rounded,
+                  title: 'Kiểm tra AI (Quiz)',
+                  subtitle: 'Thử thách năng lực HSK',
+                  color: const Color(0xFF6366F1),
+                  isSelected: false,
+                  textColor: textColor,
+                  subTextColor: subTextColor,
+                  cardBg: cardBg,
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const QuizPage()),
+                    );
+                  },
+                ),
+                _buildDrawerItem(
+                  icon: Icons.cloud_upload_rounded,
+                  title: 'Tải lên tài liệu',
+                  subtitle: 'Upload file PDF/Ảnh mới',
+                  color: const Color(0xFF0EA5E9),
+                  isSelected: false,
+                  textColor: textColor,
+                  subTextColor: subTextColor,
+                  cardBg: cardBg,
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const UploadPage(),
+                      ),
+                    );
+                  },
+                ),
+
+                const SizedBox(height: 10),
+                _buildDrawerSectionTitle('CỘNG ĐỒNG & HỆ THỐNG', subTextColor),
+                _buildDrawerItem(
+                  icon: Icons.emoji_events_rounded,
+                  title: 'Bảng xếp hạng',
+                  subtitle: 'Top học viên xuất sắc',
+                  color: const Color(0xFFF59E0B),
+                  isSelected: false,
+                  textColor: textColor,
+                  subTextColor: subTextColor,
+                  cardBg: cardBg,
+                  badge: 'TOP',
+                  badgeColor: const Color(0xFFF59E0B),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            LeaderboardPage(userName: _currentUserName),
+                      ),
+                    );
+                  },
+                ),
+
+                if (_isAdmin)
+                  _buildDrawerItem(
+                    icon: Icons.admin_panel_settings_rounded,
+                    title: 'Quản trị (Admin)',
+                    subtitle: 'Quản lý người dùng & hệ thống',
+                    color: const Color(0xFFDC2626),
+                    isSelected: false,
+                    textColor: textColor,
+                    subTextColor: subTextColor,
+                    cardBg: cardBg,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AdminPage(),
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+
+          // 4. Logout Action at bottom
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: InkWell(
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const AdminPage()),
-                );
+                _showLogoutDialog();
               },
-            ),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
-          ListTile(
-            leading: const Icon(Icons.bolt_rounded, color: Color(0xFF6366F1)),
-            title: const Text(
-              'Kiểm tra AI (Quiz)',
-              style: TextStyle(
-                color: Color(0xFF6366F1),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            subtitle: const Text(
-              'Đánh giá năng lực AI',
-              style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const QuizPage()),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(
-              Icons.emoji_events_rounded,
-              color: Color(0xFFF59E0B),
-            ),
-            title: const Text(
-              'Bảng xếp hạng (Leaderboard)',
-              style: TextStyle(
-                color: Color(0xFFF59E0B),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            subtitle: const Text(
-              'Xem thứ hạng & XP học tập',
-              style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      LeaderboardPage(userName: _currentUserName),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
                 ),
-              );
-            },
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.logout_rounded, color: Color(0xFFEF4444)),
-            title: const Text(
-              'Đăng xuất',
-              style: TextStyle(
-                color: Color(0xFFEF4444),
-                fontWeight: FontWeight.bold,
+                decoration: BoxDecoration(
+                  color: _isDarkMode
+                      ? const Color(0xFF451A1A)
+                      : const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: const [
+                    Icon(
+                      Icons.logout_rounded,
+                      color: Color(0xFFEF4444),
+                      size: 20,
+                    ),
+                    SizedBox(width: 10),
+                    Text(
+                      'Đăng xuất tài khoản',
+                      style: TextStyle(
+                        color: Color(0xFFEF4444),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            onTap: () {
-              Navigator.pop(context);
-              _showLogoutDialog();
-            },
           ),
         ],
       ),
     );
   }
 
+  Widget _buildMiniStat({
+    required IconData icon,
+    required String value,
+    required String label,
+    required Color color,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, color: color, size: 18),
+        const SizedBox(width: 6),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: _isDarkMode ? Colors.white : const Color(0xFF0F172A),
+              ),
+            ),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDrawerSectionTitle(String title, Color color) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 8, bottom: 6, top: 6),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w900,
+          color: color,
+          letterSpacing: 1.0,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDrawerItem({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    required Color color,
+    required bool isSelected,
+    required Color textColor,
+    required Color subTextColor,
+    required Color cardBg,
+    String? badge,
+    Color? badgeColor,
+    required VoidCallback onTap,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      decoration: BoxDecoration(
+        color: isSelected
+            ? color.withValues(alpha: 0.14)
+            : (_isDarkMode
+                  ? Colors.white.withValues(alpha: 0.03)
+                  : Colors.white.withValues(alpha: 0.7)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isSelected
+              ? color.withValues(alpha: 0.3)
+              : (_isDarkMode
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : Colors.black.withValues(alpha: 0.03)),
+          width: 1,
+        ),
+        boxShadow: isSelected
+            ? [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.15),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              // Active Indicator Pill
+              if (isSelected)
+                Positioned(
+                  left: 4,
+                  child: Container(
+                    width: 4,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        gradient: isSelected
+                            ? LinearGradient(
+                                colors: [color, color.withValues(alpha: 0.8)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              )
+                            : null,
+                        color: isSelected
+                            ? null
+                            : color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: color.withValues(alpha: 0.35),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Icon(
+                        icon,
+                        color: isSelected ? Colors.white : color,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: isSelected
+                                  ? FontWeight.w900
+                                  : FontWeight.w800,
+                              color: isSelected ? color : textColor,
+                            ),
+                          ),
+                          if (subtitle != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: subTextColor,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (badge != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (badgeColor ?? color).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          badge,
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            color: badgeColor ?? color,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildCustomBottomNavigationBar() {
     return Container(
-      height: 72,
       decoration: BoxDecoration(
         color: _isDarkMode ? const Color(0xFF1E293B) : Colors.white,
         border: Border(
@@ -636,67 +1146,70 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: _isDarkMode ? 0.15 : 0.03),
-            blurRadius: 10,
+            color: Colors.black.withValues(alpha: _isDarkMode ? 0.2 : 0.04),
+            blurRadius: 16,
             offset: const Offset(0, -4),
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _buildBottomTabItem(0, Icons.school_rounded, 'Học'),
-          _buildBottomTabItem(1, Icons.psychology_rounded, 'Ôn Tập'),
-          _buildBottomTabItem(2, Icons.menu_book_rounded, 'Từ Điển'),
-          _buildBottomTabItem(3, Icons.person_rounded, 'Hồ Sơ'),
-        ],
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildBottomTabItem(0, Icons.school_rounded, 'Trang chủ'),
+              _buildBottomTabItem(1, Icons.psychology_rounded, 'Ôn tập'),
+              _buildBottomTabItem(2, Icons.menu_book_rounded, 'Từ vựng'),
+              _buildBottomTabItem(3, Icons.person_rounded, 'Hồ sơ'),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildBottomTabItem(int index, IconData icon, String label) {
     final bool isSelected = _currentIndex == index;
-    final Color activeColor = const Color(
-      0xFF10B981,
-    ); // Bright minty green/teal matching user screenshot
+    final Color activeColor = const Color(0xFF2563EB);
     final Color inactiveColor = _isDarkMode
         ? Colors.white54
         : const Color(0xFF64748B);
 
     return InkWell(
-      onTap: () {
-        _selectTab(index);
-      },
+      onTap: () => _selectTab(index),
       splashColor: Colors.transparent,
       highlightColor: Colors.transparent,
       child: SizedBox(
-        width: 68,
+        width: 72,
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 52,
-              height: 32,
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 48,
+              height: 28,
               decoration: BoxDecoration(
                 color: isSelected
-                    ? activeColor.withValues(alpha: 0.15)
+                    ? activeColor.withValues(alpha: 0.12)
                     : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
               ),
               alignment: Alignment.center,
               child: Icon(
                 icon,
                 color: isSelected ? activeColor : inactiveColor,
-                size: 22,
+                size: 20,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               label,
               style: TextStyle(
                 fontSize: 10,
-                fontWeight: isSelected ? FontWeight.w900 : FontWeight.bold,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                 color: isSelected ? activeColor : inactiveColor,
               ),
             ),
@@ -4730,9 +5243,15 @@ class _ProfileTabState extends State<ProfileTab> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildStatItem('Tổng XP', '1,050', Colors.blue),
-                _buildStatItem('Streak', '5 Ngày', Colors.orange),
-                _buildStatItem('Từ đã lưu', '142 Từ', Colors.teal),
+                Expanded(
+                  child: _buildStatItem('Tổng XP', '1,050', Colors.blue),
+                ),
+                Expanded(
+                  child: _buildStatItem('Streak', '5 Ngày', Colors.orange),
+                ),
+                Expanded(
+                  child: _buildStatItem('Từ đã lưu', '142 Từ', Colors.teal),
+                ),
               ],
             ),
           ),
@@ -4752,11 +5271,12 @@ class _ProfileTabState extends State<ProfileTab> {
           ),
           const SizedBox(height: 8),
 
-          Container(
-            decoration: BoxDecoration(
-              color: cardBg,
+          Material(
+            color: cardBg,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(
+              side: BorderSide(
                 color: widget.isDarkMode
                     ? Colors.transparent
                     : const Color(0xFFF1F5F9),
@@ -4816,11 +5336,12 @@ class _ProfileTabState extends State<ProfileTab> {
           ),
           const SizedBox(height: 8),
 
-          Container(
-            decoration: BoxDecoration(
-              color: cardBg,
+          Material(
+            color: cardBg,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(
+              side: BorderSide(
                 color: widget.isDarkMode
                     ? Colors.transparent
                     : const Color(0xFFF1F5F9),
@@ -4952,11 +5473,12 @@ class _ProfileTabState extends State<ProfileTab> {
           ),
           const SizedBox(height: 8),
 
-          Container(
-            decoration: BoxDecoration(
-              color: cardBg,
+          Material(
+            color: cardBg,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(
+              side: BorderSide(
                 color: widget.isDarkMode
                     ? Colors.transparent
                     : const Color(0xFFF1F5F9),

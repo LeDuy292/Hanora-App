@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'services/api_client.dart';
-import 'services/dashboard_api.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -14,7 +13,6 @@ class _ProfilePageState extends State<ProfilePage> {
   String _selectedLanguage = 'Tiếng Việt';
   String _dailyGoal = '30 phút';
   Map<String, dynamic>? _user;
-  bool _isLoading = false;
 
   @override
   void initState() {
@@ -24,11 +22,12 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _loadProfile() async {
     if (!mounted) return;
-    setState(() {
-      _isLoading = true;
-    });
     try {
-      final response = await ApiClient.request('/auth/me', method: 'GET', auth: true);
+      final response = await ApiClient.request(
+        '/auth/me',
+        method: 'GET',
+        auth: true,
+      );
       if (response != null && response is Map<String, dynamic>) {
         setState(() {
           _user = response;
@@ -39,35 +38,29 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     } catch (e) {
       debugPrint('Error loading profile: $e');
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
     }
   }
 
   Future<void> _updateUsername(String newName) async {
     if (newName.trim().isEmpty) return;
-    setState(() {
-      _isLoading = true;
-    });
     try {
       final response = await ApiClient.request(
         '/auth/profile',
         method: 'PUT',
         auth: true,
-        body: {
-          'displayName': newName,
-        },
+        body: {'displayName': newName},
       );
-      if (response != null && response is Map<String, dynamic> && response['user'] != null) {
+      if (response != null &&
+          response is Map<String, dynamic> &&
+          response['user'] != null) {
         setState(() {
           _user = response['user'];
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('🎉 Cập nhật hồ sơ thành công!'), backgroundColor: Colors.green),
+          const SnackBar(
+            content: Text('🎉 Cập nhật hồ sơ thành công!'),
+            backgroundColor: Colors.green,
+          ),
         );
       }
     } catch (e) {
@@ -75,12 +68,6 @@ class _ProfilePageState extends State<ProfilePage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Lỗi: $e'), backgroundColor: Colors.redAccent),
       );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
     }
   }
 
@@ -89,7 +76,11 @@ class _ProfilePageState extends State<ProfilePage> {
     return Scaffold(
       backgroundColor: Colors.grey[100],
       appBar: AppBar(
-        title: const Text('Hồ sơ', style: TextStyle(fontWeight: FontWeight.bold)),
+        automaticallyImplyLeading: false,
+        title: const Text(
+          'Hồ sơ',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
@@ -118,14 +109,27 @@ class _ProfilePageState extends State<ProfilePage> {
                     radius: 50,
                     backgroundColor: Colors.blueAccent,
                     child: Text(
-                      (_user?['displayName']?.toString() ?? _user?['username']?.toString() ?? 'H').substring(0, 1).toUpperCase(),
-                      style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white),
+                      (_user?['displayName']?.toString() ??
+                              _user?['username']?.toString() ??
+                              'H')
+                          .substring(0, 1)
+                          .toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    _user?['displayName']?.toString() ?? _user?['username']?.toString() ?? 'Học viên Hanora',
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                    _user?['displayName']?.toString() ??
+                        _user?['username']?.toString() ??
+                        'Học viên Hanora',
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -137,7 +141,12 @@ class _ProfilePageState extends State<ProfilePage> {
                     width: double.infinity,
                     child: OutlinedButton(
                       onPressed: () {
-                        final controller = TextEditingController(text: _user?['displayName']?.toString() ?? _user?['username']?.toString() ?? '');
+                        final controller = TextEditingController(
+                          text:
+                              _user?['displayName']?.toString() ??
+                              _user?['username']?.toString() ??
+                              '',
+                        );
                         showDialog(
                           context: context,
                           builder: (context) => AlertDialog(
@@ -145,16 +154,24 @@ class _ProfilePageState extends State<ProfilePage> {
                             title: const Text('Chỉnh sửa tên hiển thị'),
                             content: TextField(
                               controller: controller,
-                              decoration: const InputDecoration(hintText: 'Nhập tên hiển thị mới'),
+                              decoration: const InputDecoration(
+                                hintText: 'Nhập tên hiển thị mới',
+                              ),
                             ),
                             actions: [
-                              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Hủy')),
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: const Text('Hủy'),
+                              ),
                               ElevatedButton(
                                 onPressed: () {
                                   Navigator.pop(context);
                                   _updateUsername(controller.text);
                                 },
-                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF2563EB),
+                                  foregroundColor: Colors.white,
+                                ),
                                 child: const Text('Lưu'),
                               ),
                             ],
@@ -168,7 +185,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                       child: const Text('Chỉnh sửa hồ sơ'),
                     ),
-                  )
+                  ),
                 ],
               ),
             ),
@@ -177,11 +194,10 @@ class _ProfilePageState extends State<ProfilePage> {
             // Settings Section
             _buildSectionTitle('Cài đặt ứng dụng'),
             const SizedBox(height: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-              ),
+            Material(
+              color: Colors.white,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.circular(16),
               child: Column(
                 children: [
                   SwitchListTile(
@@ -201,7 +217,10 @@ class _ProfilePageState extends State<ProfilePage> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(_selectedLanguage, style: const TextStyle(color: Colors.grey)),
+                        Text(
+                          _selectedLanguage,
+                          style: const TextStyle(color: Colors.grey),
+                        ),
                         const Icon(Icons.chevron_right, color: Colors.grey),
                       ],
                     ),
@@ -216,7 +235,10 @@ class _ProfilePageState extends State<ProfilePage> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(_dailyGoal, style: const TextStyle(color: Colors.grey)),
+                        Text(
+                          _dailyGoal,
+                          style: const TextStyle(color: Colors.grey),
+                        ),
                         const Icon(Icons.chevron_right, color: Colors.grey),
                       ],
                     ),
@@ -232,16 +254,18 @@ class _ProfilePageState extends State<ProfilePage> {
             // Danger Section
             _buildSectionTitle('Tài khoản'),
             const SizedBox(height: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-              ),
+            Material(
+              color: Colors.white,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.circular(16),
               child: Column(
                 children: [
                   ListTile(
                     leading: const Icon(Icons.logout, color: Colors.redAccent),
-                    title: const Text('Đăng xuất', style: TextStyle(color: Colors.redAccent)),
+                    title: const Text(
+                      'Đăng xuất',
+                      style: TextStyle(color: Colors.redAccent),
+                    ),
                     onTap: () {
                       // Logout
                     },

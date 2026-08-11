@@ -617,6 +617,7 @@ class VocabularyPageState extends State<VocabularyPage> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text(
           'Sổ tay từ vựng',
           style: TextStyle(fontWeight: FontWeight.bold),
