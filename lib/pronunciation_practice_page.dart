@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'services/api_client.dart';
 
 class PronunciationPracticePage extends StatefulWidget {
@@ -9,13 +11,21 @@ class PronunciationPracticePage extends StatefulWidget {
   const PronunciationPracticePage({super.key, required this.lesson});
 
   @override
-  State<PronunciationPracticePage> createState() => _PronunciationPracticePageState();
+  State<PronunciationPracticePage> createState() =>
+      _PronunciationPracticePageState();
 }
 
-class _PronunciationPracticePageState extends State<PronunciationPracticePage> with TickerProviderStateMixin {
+class _PronunciationPracticePageState extends State<PronunciationPracticePage>
+    with TickerProviderStateMixin {
   bool _isRecording = false;
   int? _score;
+  String _transcript = '';
+  String? _speechError;
+  bool _speechAvailable = false;
   String _mode = 'single'; // 'single' or 'full'
+
+  final stt.SpeechToText _speech = stt.SpeechToText();
+  final FlutterTts _tts = FlutterTts();
 
   late AnimationController _waveController;
   late AnimationController _scoreController;
@@ -34,44 +44,94 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
       duration: const Duration(milliseconds: 1000),
     );
     _scoreAnimation = Tween<double>(begin: 0, end: 0).animate(_scoreController);
+    _initializeSpeech();
+    _tts.setLanguage('zh-CN');
+    _tts.setSpeechRate(0.42);
   }
 
   @override
   void dispose() {
     _waveController.dispose();
     _scoreController.dispose();
+    _speech.stop();
+    _tts.stop();
     super.dispose();
   }
 
-  void _toggleRecording() {
-    if (_isRecording) {
-      setState(() {
-        _isRecording = false;
-      });
-      _finishRecording();
-    } else {
-      setState(() {
-        _isRecording = true;
-        _score = null;
-        _scoreAnimation = Tween<double>(begin: 0, end: 0).animate(_scoreController);
-      });
-      _scoreController.reset();
-
-      // Auto stop after 3 seconds for simulation
-      Future.delayed(const Duration(seconds: 3), () {
-        if (mounted && _isRecording) {
-          _toggleRecording();
+  Future<void> _initializeSpeech() async {
+    final available = await _speech.initialize(
+      onStatus: (status) {
+        if (!mounted) return;
+        if (status == 'done' || status == 'notListening') {
+          setState(() => _isRecording = false);
         }
-      });
-    }
+      },
+      onError: (error) {
+        if (!mounted) return;
+        setState(() {
+          _isRecording = false;
+          _speechError = error.errorMsg == 'error_permission'
+              ? 'Bạn chưa cấp quyền micro.'
+              : 'Không thể nhận dạng giọng nói. Hãy thử lại.';
+        });
+      },
+    );
+    if (mounted) setState(() => _speechAvailable = available);
   }
 
-  void _finishRecording() async {
-    // Simulate AI grading
-    final randomScore = 60 + Random().nextInt(41); // 60 to 100
+  Future<void> _toggleRecording() async {
+    if (_isRecording) {
+      await _speech.stop();
+      if (mounted) setState(() => _isRecording = false);
+      return;
+    }
+
+    if (!_speechAvailable) await _initializeSpeech();
+    if (!_speechAvailable) {
+      if (mounted) {
+        setState(
+          () => _speechError =
+              'Thiết bị hoặc trình duyệt chưa hỗ trợ nhận dạng giọng nói.',
+        );
+      }
+      return;
+    }
+
     setState(() {
-      _score = randomScore;
-      _scoreAnimation = Tween<double>(begin: 0, end: randomScore / 100).animate(CurvedAnimation(parent: _scoreController, curve: Curves.easeOutCubic));
+      _isRecording = true;
+      _score = null;
+      _transcript = '';
+      _speechError = null;
+      _scoreAnimation = Tween<double>(
+        begin: 0,
+        end: 0,
+      ).animate(_scoreController);
+    });
+    _scoreController.reset();
+
+    await _speech.listen(
+      localeId: 'zh_CN',
+      listenMode: stt.ListenMode.confirmation,
+      onResult: (result) {
+        if (!mounted) return;
+        setState(() => _transcript = result.recognizedWords);
+        if (result.finalResult && result.recognizedWords.trim().isNotEmpty) {
+          _finishRecording(result.recognizedWords);
+        }
+      },
+    );
+  }
+
+  Future<void> _finishRecording(String transcript) async {
+    final target = (widget.lesson['chinese'] ?? '').toString();
+    final score = _calculateScore(target, transcript);
+    setState(() {
+      _isRecording = false;
+      _transcript = transcript;
+      _score = score;
+      _scoreAnimation = Tween<double>(begin: 0, end: score / 100).animate(
+        CurvedAnimation(parent: _scoreController, curve: Curves.easeOutCubic),
+      );
     });
     _scoreController.forward(from: 0);
 
@@ -80,28 +140,54 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
         '/stats/pronunciation-score',
         method: 'POST',
         auth: true,
-        body: {'score': randomScore.toDouble()},
+        body: {'score': score.toDouble()},
       );
     } catch (e) {
       debugPrint('Error logging pronunciation score: $e');
     }
   }
 
-  void _playSample() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Đang phát âm mẫu...'),
-        duration: Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+  int _calculateScore(String target, String input) {
+    final valid = RegExp(r'[\w\u4e00-\u9fff]');
+    final targetChars = target
+        .toLowerCase()
+        .split('')
+        .where(valid.hasMatch)
+        .toList();
+    final inputChars = input
+        .toLowerCase()
+        .split('')
+        .where(valid.hasMatch)
+        .toList();
+    if (targetChars.isEmpty || inputChars.isEmpty) return 0;
+
+    final remaining = List<String>.from(inputChars);
+    var matches = 0;
+    for (final char in targetChars) {
+      final index = remaining.indexOf(char);
+      if (index >= 0) {
+        matches++;
+        remaining.removeAt(index);
+      }
+    }
+    return ((matches / targetChars.length) * 100).round().clamp(0, 100);
+  }
+
+  Future<void> _playSample() async {
+    await _tts.stop();
+    await _tts.speak((widget.lesson['chinese'] ?? '').toString());
   }
 
   void _nextSentence() {
     // For single sentence lessons (mock data), there is no next sentence, but if there were:
     setState(() {
       _score = null;
-      _scoreAnimation = Tween<double>(begin: 0, end: 0).animate(_scoreController);
+      _transcript = '';
+      _speechError = null;
+      _scoreAnimation = Tween<double>(
+        begin: 0,
+        end: 0,
+      ).animate(_scoreController);
       _scoreController.reset();
     });
   }
@@ -112,7 +198,9 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
     final sentenceChinese = widget.lesson['chinese'];
     final sentencePinyin = widget.lesson['pinyin'];
     final sentenceVietnamese = widget.lesson['vietnamese'];
-    final category = widget.lesson['isChallenge'] == true ? 'THỬ THÁCH' : 'HỘI THOẠI';
+    final category = widget.lesson['isChallenge'] == true
+        ? 'THỬ THÁCH'
+        : 'HỘI THOẠI';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -128,25 +216,46 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: const Color(0xFF32A0F4), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: const Color(0xFF32A0F4),
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Text(
                 category,
-                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1),
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                  letterSpacing: 1,
+                ),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 widget.lesson['title'],
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF64748B),
+                ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
         ),
         actions: [
-          IconButton(icon: const Icon(Icons.language_rounded, color: Color(0xFF94A3B8)), onPressed: () {}),
-          IconButton(icon: const Icon(Icons.info_outline_rounded, color: Color(0xFF94A3B8)), onPressed: () {}),
+          IconButton(
+            icon: const Icon(Icons.language_rounded, color: Color(0xFF94A3B8)),
+            onPressed: () {},
+          ),
+          IconButton(
+            icon: const Icon(
+              Icons.info_outline_rounded,
+              color: Color(0xFF94A3B8),
+            ),
+            onPressed: () {},
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -161,17 +270,43 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                 color: const Color(0xFFEBF5FF),
                 borderRadius: BorderRadius.circular(32),
                 boxShadow: [
-                  BoxShadow(color: const Color(0xFF3B82F6).withValues(alpha: 0.05), blurRadius: 20, offset: const Offset(0, 4)),
+                  BoxShadow(
+                    color: const Color(0xFF3B82F6).withValues(alpha: 0.05),
+                    blurRadius: 20,
+                    offset: const Offset(0, 4),
+                  ),
                 ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(sentencePinyin, style: const TextStyle(fontSize: 18, fontStyle: FontStyle.italic, color: Color(0xFF94A3B8))),
+                  Text(
+                    sentencePinyin,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontStyle: FontStyle.italic,
+                      color: Color(0xFF94A3B8),
+                    ),
+                  ),
                   const SizedBox(height: 12),
-                  Text(sentenceChinese, style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: Color(0xFF1E293B), height: 1.2)),
+                  Text(
+                    sentenceChinese,
+                    style: const TextStyle(
+                      fontSize: 40,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF1E293B),
+                      height: 1.2,
+                    ),
+                  ),
                   const SizedBox(height: 12),
-                  Text(sentenceVietnamese, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+                  Text(
+                    sentenceVietnamese,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -185,7 +320,11 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                 borderRadius: BorderRadius.circular(32),
                 border: Border.all(color: const Color(0xFFF1F5F9), width: 2),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 30, offset: const Offset(0, 10)),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 30,
+                    offset: const Offset(0, 10),
+                  ),
                 ],
               ),
               child: Column(
@@ -193,7 +332,10 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                   // Mode Switcher
                   Container(
                     padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                     child: Row(
                       children: [
                         Expanded(
@@ -202,14 +344,33 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               decoration: BoxDecoration(
-                                color: _mode == 'single' ? Colors.white : Colors.transparent,
+                                color: _mode == 'single'
+                                    ? Colors.white
+                                    : Colors.transparent,
                                 borderRadius: BorderRadius.circular(12),
-                                boxShadow: _mode == 'single' ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2))] : null,
+                                boxShadow: _mode == 'single'
+                                    ? [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.05,
+                                          ),
+                                          blurRadius: 4,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ]
+                                    : null,
                               ),
                               alignment: Alignment.center,
                               child: Text(
                                 'TỪNG CÂU',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: _mode == 'single' ? const Color(0xFF2563EB) : const Color(0xFF94A3B8), letterSpacing: 1),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  color: _mode == 'single'
+                                      ? const Color(0xFF2563EB)
+                                      : const Color(0xFF94A3B8),
+                                  letterSpacing: 1,
+                                ),
                               ),
                             ),
                           ),
@@ -220,14 +381,33 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               decoration: BoxDecoration(
-                                color: _mode == 'full' ? Colors.white : Colors.transparent,
+                                color: _mode == 'full'
+                                    ? Colors.white
+                                    : Colors.transparent,
                                 borderRadius: BorderRadius.circular(12),
-                                boxShadow: _mode == 'full' ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2))] : null,
+                                boxShadow: _mode == 'full'
+                                    ? [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.05,
+                                          ),
+                                          blurRadius: 4,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ]
+                                    : null,
                               ),
                               alignment: Alignment.center,
                               child: Text(
                                 'CẢ BÀI',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: _mode == 'full' ? const Color(0xFF2563EB) : const Color(0xFF94A3B8), letterSpacing: 1),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  color: _mode == 'full'
+                                      ? const Color(0xFF2563EB)
+                                      : const Color(0xFF94A3B8),
+                                  letterSpacing: 1,
+                                ),
                               ),
                             ),
                           ),
@@ -242,13 +422,35 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('ĐIỂM PHÁT ÂM', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF94A3B8), letterSpacing: 1)),
+                          const Text(
+                            'ĐIỂM PHÁT ÂM',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF94A3B8),
+                              letterSpacing: 1,
+                            ),
+                          ),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.baseline,
                             textBaseline: TextBaseline.alphabetic,
                             children: [
-                              Text(_score != null ? '$_score' : '--', style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: Color(0xFF1E293B))),
-                              const Text('/100', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFCBD5E1))),
+                              Text(
+                                _score != null ? '$_score' : '--',
+                                style: const TextStyle(
+                                  fontSize: 40,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF1E293B),
+                                ),
+                              ),
+                              const Text(
+                                '/100',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFFCBD5E1),
+                                ),
+                              ),
                             ],
                           ),
                         ],
@@ -262,7 +464,9 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                             CircularProgressIndicator(
                               value: 1.0,
                               strokeWidth: 6,
-                              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFF1F5F9)),
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                Color(0xFFF1F5F9),
+                              ),
                             ),
                             AnimatedBuilder(
                               animation: _scoreAnimation,
@@ -270,15 +474,28 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                                 return CircularProgressIndicator(
                                   value: _scoreAnimation.value,
                                   strokeWidth: 6,
-                                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF32A0F4)),
+                                  valueColor:
+                                      const AlwaysStoppedAnimation<Color>(
+                                        Color(0xFF32A0F4),
+                                      ),
                                   backgroundColor: Colors.transparent,
                                 );
                               },
                             ),
                             Center(
                               child: Text(
-                                _score != null ? (_score! >= 80 ? 'A' : _score! >= 60 ? 'B' : 'C') : '...',
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF2563EB)),
+                                _score != null
+                                    ? (_score! >= 80
+                                          ? 'A'
+                                          : _score! >= 60
+                                          ? 'B'
+                                          : 'C')
+                                    : '...',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF2563EB),
+                                ),
                               ),
                             ),
                           ],
@@ -299,7 +516,11 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                 borderRadius: BorderRadius.circular(32),
                 border: Border.all(color: const Color(0xFFF1F5F9), width: 2),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 30, offset: const Offset(0, 10)),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 30,
+                    offset: const Offset(0, 10),
+                  ),
                 ],
               ),
               child: Column(
@@ -314,15 +535,19 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                         return AnimatedBuilder(
                           animation: _waveController,
                           builder: (context, child) {
-                            final height = _isRecording 
-                                ? 10 + Random().nextInt(30).toDouble() 
+                            final height = _isRecording
+                                ? 10 + Random().nextInt(30).toDouble()
                                 : 8.0;
                             return Container(
                               width: 6,
                               height: height,
                               margin: const EdgeInsets.symmetric(horizontal: 3),
                               decoration: BoxDecoration(
-                                color: _isRecording ? const Color(0xFF32A0F4) : const Color(0xFF32A0F4).withValues(alpha: 0.2),
+                                color: _isRecording
+                                    ? const Color(0xFF32A0F4)
+                                    : const Color(
+                                        0xFF32A0F4,
+                                      ).withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                             );
@@ -333,9 +558,39 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    _isRecording ? 'Đang phân tích âm điệu của bạn...' : 'Sẵn sàng ghi âm',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8)),
+                    _isRecording
+                        ? 'Đang phân tích âm điệu của bạn...'
+                        : 'Sẵn sàng ghi âm',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF94A3B8),
+                    ),
                   ),
+                  if (_transcript.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Đã nghe: $_transcript',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF2563EB),
+                      ),
+                    ),
+                  ],
+                  if (_speechError != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      _speechError!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFEF4444),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   Row(
                     children: [
@@ -350,9 +605,21 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                             ),
                             child: const Column(
                               children: [
-                                Icon(Icons.play_circle_filled_rounded, color: Color(0xFF94A3B8), size: 32),
+                                Icon(
+                                  Icons.play_circle_filled_rounded,
+                                  color: Color(0xFF94A3B8),
+                                  size: 32,
+                                ),
                                 SizedBox(height: 12),
-                                Text('NGHE MẪU', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF64748B), letterSpacing: 1)),
+                                Text(
+                                  'NGHE MẪU',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFF64748B),
+                                    letterSpacing: 1,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -365,17 +632,41 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 24),
                             decoration: BoxDecoration(
-                              color: _isRecording ? const Color(0xFFF43F5E) : const Color(0xFF005BAC),
+                              color: _isRecording
+                                  ? const Color(0xFFF43F5E)
+                                  : const Color(0xFF005BAC),
                               borderRadius: BorderRadius.circular(24),
                               boxShadow: [
-                                BoxShadow(color: (_isRecording ? const Color(0xFFF43F5E) : const Color(0xFF005BAC)).withValues(alpha: 0.3), blurRadius: 20, offset: const Offset(0, 8)),
+                                BoxShadow(
+                                  color:
+                                      (_isRecording
+                                              ? const Color(0xFFF43F5E)
+                                              : const Color(0xFF005BAC))
+                                          .withValues(alpha: 0.3),
+                                  blurRadius: 20,
+                                  offset: const Offset(0, 8),
+                                ),
                               ],
                             ),
                             child: Column(
                               children: [
-                                Icon(_isRecording ? Icons.mic_off_rounded : Icons.mic_rounded, color: Colors.white, size: 32),
+                                Icon(
+                                  _isRecording
+                                      ? Icons.mic_off_rounded
+                                      : Icons.mic_rounded,
+                                  color: Colors.white,
+                                  size: 32,
+                                ),
                                 const SizedBox(height: 12),
-                                const Text('GHI ÂM', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1)),
+                                const Text(
+                                  'GHI ÂM',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
+                                    letterSpacing: 1,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -387,9 +678,15 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                   GestureDetector(
                     onTap: _nextSentence,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 20,
+                        horizontal: 24,
+                      ),
                       decoration: BoxDecoration(
-                        border: Border.all(color: const Color(0xFFF1F5F9), width: 2),
+                        border: Border.all(
+                          color: const Color(0xFFF1F5F9),
+                          width: 2,
+                        ),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: const Row(
@@ -397,12 +694,31 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.arrow_forward_rounded, color: Color(0xFF64748B), size: 16),
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                color: Color(0xFF64748B),
+                                size: 16,
+                              ),
                               SizedBox(width: 12),
-                              Text('CÂU TIẾP THEO', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF64748B), letterSpacing: 1)),
+                              Text(
+                                'CÂU TIẾP THEO',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF64748B),
+                                  letterSpacing: 1,
+                                ),
+                              ),
                             ],
                           ),
-                          Text('1/1', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFCBD5E1))),
+                          Text(
+                            '1/1',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFCBD5E1),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -415,22 +731,40 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                           onTap: () {
                             setState(() {
                               _score = null;
-                              _scoreAnimation = Tween<double>(begin: 0, end: 0).animate(_scoreController);
+                              _scoreAnimation = Tween<double>(
+                                begin: 0,
+                                end: 0,
+                              ).animate(_scoreController);
                             });
                           },
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             decoration: BoxDecoration(
                               color: const Color(0xFFF8FAFC),
-                              border: Border.all(color: const Color(0xFFF1F5F9), width: 2),
+                              border: Border.all(
+                                color: const Color(0xFFF1F5F9),
+                                width: 2,
+                              ),
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: const Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.refresh_rounded, color: Color(0xFF94A3B8), size: 16),
+                                Icon(
+                                  Icons.refresh_rounded,
+                                  color: Color(0xFF94A3B8),
+                                  size: 16,
+                                ),
                                 SizedBox(width: 8),
-                                Text('THỬ LẠI', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF94A3B8), letterSpacing: 1)),
+                                Text(
+                                  'THỬ LẠI',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFF94A3B8),
+                                    letterSpacing: 1,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -438,13 +772,23 @@ class _PronunciationPracticePageState extends State<PronunciationPracticePage> w
                       ),
                       const SizedBox(width: 16),
                       Container(
-                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 16,
+                          horizontal: 24,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF8FAFC),
-                          border: Border.all(color: const Color(0xFFF1F5F9), width: 2),
+                          border: Border.all(
+                            color: const Color(0xFFF1F5F9),
+                            width: 2,
+                          ),
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: const Icon(Icons.favorite_border_rounded, color: Color(0xFFCBD5E1), size: 20),
+                        child: const Icon(
+                          Icons.favorite_border_rounded,
+                          color: Color(0xFFCBD5E1),
+                          size: 20,
+                        ),
                       ),
                     ],
                   ),

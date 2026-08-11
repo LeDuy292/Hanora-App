@@ -35,31 +35,11 @@ class _PracticeHistoryPageState extends State<PracticeHistoryPage> {
       });
     } catch (e) {
       debugPrint('Error loading practice history: $e');
-      // Fallback to mock data when API fails
       if (!mounted) return;
-      setState(() {
-        _history = [
-          {
-            'sessionId': 1,
-            'score': 85,
-            'accuracyPercent': 85,
-            'xp': 50,
-            'completedAt': DateTime.now().toIso8601String(),
-            'quizQuestions': [
-              {
-                'id': 1,
-                'questionText': '你好',
-                'questionType': 'multiple_choice_meaning',
-                'options': '["Xin chào", "Cảm ơn", "Tạm biệt", "Xin lỗi"]',
-                'correctAnswer': 'Xin chào',
-                'userAnswer': 'Xin chào',
-                'isCorrect': true,
-                'aiExplanation': '你好 là từ chào hỏi cơ bản trong tiếng Trung',
-              }
-            ]
-          }
-        ];
-      });
+      setState(() => _history = []);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Không tải được lịch sử luyện tập: $e')),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -109,45 +89,94 @@ class _PracticeHistoryPageState extends State<PracticeHistoryPage> {
           children: [
             Icon(Icons.history_rounded, color: Color(0xFF2563EB)),
             SizedBox(width: 8),
-            Text('Lịch sử làm bài', style: TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.w900, fontSize: 20)),
+            Text(
+              'Lịch sử làm bài',
+              style: TextStyle(
+                color: Color(0xFF1E293B),
+                fontWeight: FontWeight.w900,
+                fontSize: 20,
+              ),
+            ),
           ],
         ),
         actions: [
           TextButton.icon(
             onPressed: () {
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const QuizPage()));
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const QuizPage()),
+              );
             },
-            icon: const Icon(Icons.emoji_events_rounded, size: 18, color: Color(0xFF2563EB)),
-            label: const Text('Bài thi mới', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+            icon: const Icon(
+              Icons.emoji_events_rounded,
+              size: 18,
+              color: Color(0xFF2563EB),
+            ),
+            label: const Text(
+              'Bài thi mới',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF2563EB),
+              ),
+            ),
           ),
           const SizedBox(width: 8),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF2563EB)))
+          ? const Center(
+              child: CircularProgressIndicator(color: Color(0xFF2563EB)),
+            )
           : _history.isEmpty
-              ? Center(
-                  child: Column(
+          ? Center(
+              child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.emoji_events_rounded, size: 64, color: Color(0xFFE2E8F0)),
+                  const Icon(
+                    Icons.emoji_events_rounded,
+                    size: 64,
+                    color: Color(0xFFE2E8F0),
+                  ),
                   const SizedBox(height: 16),
-                  const Text('Chưa có bài thi nào', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
+                  const Text(
+                    'Chưa có bài thi nào',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1E293B),
+                    ),
+                  ),
                   const SizedBox(height: 8),
-                  const Text('Hãy làm bài kiểm tra đầu tiên của bạn.', style: TextStyle(color: Color(0xFF64748B))),
+                  const Text(
+                    'Hãy làm bài kiểm tra đầu tiên của bạn.',
+                    style: TextStyle(color: Color(0xFF64748B)),
+                  ),
                   const SizedBox(height: 24),
                   ElevatedButton(
                     onPressed: () {
-                      Navigator.push(context, MaterialPageRoute(builder: (context) => const QuizPage()));
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const QuizPage(),
+                        ),
+                      );
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF2563EB),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       elevation: 0,
                     ),
-                    child: const Text('Bắt đầu thi', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Bắt đầu thi',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ],
               ),
@@ -165,7 +194,11 @@ class _PracticeHistoryPageState extends State<PracticeHistoryPage> {
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(color: const Color(0xFFF1F5F9)),
                     boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4)),
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.02),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
                     ],
                   ),
                   child: Row(
@@ -173,8 +206,24 @@ class _PracticeHistoryPageState extends State<PracticeHistoryPage> {
                       // Score Column
                       Column(
                         children: [
-                          Text('${item['score']}', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: Color(0xFF2563EB), height: 1)),
-                          const Text('ĐIỂM', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF94A3B8), letterSpacing: 1)),
+                          Text(
+                            '${item['score']}',
+                            style: const TextStyle(
+                              fontSize: 32,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF2563EB),
+                              height: 1,
+                            ),
+                          ),
+                          const Text(
+                            'ĐIỂM',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF94A3B8),
+                              letterSpacing: 1,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(width: 24),
@@ -183,7 +232,14 @@ class _PracticeHistoryPageState extends State<PracticeHistoryPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(_formatDate(item['completedAt']), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF1E293B))),
+                            Text(
+                              _formatDate(item['completedAt']),
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF1E293B),
+                              ),
+                            ),
                             const SizedBox(height: 8),
                             Wrap(
                               spacing: 12,
@@ -192,33 +248,86 @@ class _PracticeHistoryPageState extends State<PracticeHistoryPage> {
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.my_location_rounded, size: 14, color: Color(0xFF60A5FA)),
+                                    const Icon(
+                                      Icons.my_location_rounded,
+                                      size: 14,
+                                      color: Color(0xFF60A5FA),
+                                    ),
                                     const SizedBox(width: 4),
-                                    Text('${item['accuracyPercent']}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+                                    Text(
+                                      '${item['accuracyPercent']}%',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
                                   ],
                                 ),
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.schedule_rounded, size: 14, color: Color(0xFF818CF8)),
+                                    const Icon(
+                                      Icons.schedule_rounded,
+                                      size: 14,
+                                      color: Color(0xFF818CF8),
+                                    ),
                                     const SizedBox(width: 4),
-                                    Text(_formatTime(item['timeSpentSeconds']), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+                                    Text(
+                                      _formatTime(item['timeSpentSeconds']),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
                                   ],
                                 ),
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.bolt_rounded, size: 14, color: Color(0xFFFBBF24)),
+                                    const Icon(
+                                      Icons.bolt_rounded,
+                                      size: 14,
+                                      color: Color(0xFFFBBF24),
+                                    ),
                                     const SizedBox(width: 4),
-                                    Text('+${item['xp']} XP', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+                                    Text(
+                                      '+${item['xp']} XP',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
                                   ],
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(8)),
-                                  child: Text(item['difficulty'], style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    item['difficulty'],
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
                                 ),
-                                Text('${item['correctAnswers']}/${item['totalQuestions']} câu', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+                                Text(
+                                  '${item['correctAnswers']}/${item['totalQuestions']} câu',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
                               ],
                             ),
                           ],
@@ -227,10 +336,15 @@ class _PracticeHistoryPageState extends State<PracticeHistoryPage> {
                       // Action Button
                       IconButton(
                         onPressed: () => _openDetail(item),
-                        icon: const Icon(Icons.visibility_rounded, color: Color(0xFF94A3B8)),
+                        icon: const Icon(
+                          Icons.visibility_rounded,
+                          color: Color(0xFF94A3B8),
+                        ),
                         style: IconButton.styleFrom(
                           backgroundColor: const Color(0xFFF8FAFC),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
                     ],
@@ -275,7 +389,14 @@ class PracticeHistoryDetailPage extends StatelessWidget {
           icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF1E293B)),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Chi tiết bài thi', style: TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.w900, fontSize: 20)),
+        title: const Text(
+          'Chi tiết bài thi',
+          style: TextStyle(
+            color: Color(0xFF1E293B),
+            fontWeight: FontWeight.w900,
+            fontSize: 20,
+          ),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -291,20 +412,43 @@ class PracticeHistoryDetailPage extends StatelessWidget {
                 borderRadius: BorderRadius.circular(32),
                 border: Border.all(color: const Color(0xFFF1F5F9)),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 20, offset: const Offset(0, 10)),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 20,
+                    offset: const Offset(0, 10),
+                  ),
                 ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_formatDate(session['completedAt'] ?? ''), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8))),
+                  Text(
+                    _formatDate(session['completedAt'] ?? ''),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF94A3B8),
+                    ),
+                  ),
                   const SizedBox(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildStatColumn('${session['score'] ?? 0}', 'ĐIỂM', const Color(0xFF2563EB)),
-                      _buildStatColumn('${session['accuracyPercent'] ?? 0}%', 'CHÍNH XÁC', const Color(0xFF10B981)),
-                      _buildStatColumn('+${session['xp'] ?? 0}', 'XP', const Color(0xFFF59E0B)),
+                      _buildStatColumn(
+                        '${session['score'] ?? 0}',
+                        'ĐIỂM',
+                        const Color(0xFF2563EB),
+                      ),
+                      _buildStatColumn(
+                        '${session['accuracyPercent'] ?? 0}%',
+                        'CHÍNH XÁC',
+                        const Color(0xFF10B981),
+                      ),
+                      _buildStatColumn(
+                        '+${session['xp'] ?? 0}',
+                        'XP',
+                        const Color(0xFFF59E0B),
+                      ),
                     ],
                   ),
                   if (session['aiFeedback'] != null) ...[
@@ -319,12 +463,19 @@ class PracticeHistoryDetailPage extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.psychology_rounded, color: Color(0xFF2563EB)),
+                          const Icon(
+                            Icons.psychology_rounded,
+                            color: Color(0xFF2563EB),
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               session['aiFeedback'],
-                              style: const TextStyle(fontSize: 14, color: Color(0xFF334155), height: 1.5),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFF334155),
+                                height: 1.5,
+                              ),
                             ),
                           ),
                         ],
@@ -335,13 +486,19 @@ class PracticeHistoryDetailPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            
+
             // Questions List
             if (quizQuestions.isEmpty)
               const Center(
                 child: Padding(
                   padding: EdgeInsets.all(32.0),
-                  child: Text('Không có dữ liệu câu hỏi chi tiết.', style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.bold)),
+                  child: Text(
+                    'Không có dữ liệu câu hỏi chi tiết.',
+                    style: TextStyle(
+                      color: Color(0xFF94A3B8),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               )
             else
@@ -349,7 +506,7 @@ class PracticeHistoryDetailPage extends StatelessWidget {
                 final idx = entry.key;
                 final q = entry.value;
                 final bool isCorrect = q['isCorrect'] == true;
-                
+
                 List<String> options = [];
                 try {
                   options = List<String>.from(jsonDecode(q['options']));
@@ -359,24 +516,52 @@ class PracticeHistoryDetailPage extends StatelessWidget {
                   margin: const EdgeInsets.only(bottom: 16),
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: isCorrect ? const Color(0xFFF0FDF4).withValues(alpha: 0.5) : const Color(0xFFFFF1F2).withValues(alpha: 0.5),
+                    color: isCorrect
+                        ? const Color(0xFFF0FDF4).withValues(alpha: 0.5)
+                        : const Color(0xFFFFF1F2).withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: isCorrect ? const Color(0xFFD1FAE5) : const Color(0xFFFFE4E6), width: 2),
+                    border: Border.all(
+                      color: isCorrect
+                          ? const Color(0xFFD1FAE5)
+                          : const Color(0xFFFFE4E6),
+                      width: 2,
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('CÂU ${idx + 1} • ${_prettyType(q['questionType'])}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF94A3B8), letterSpacing: 1)),
+                      Text(
+                        'CÂU ${idx + 1} • ${_prettyType(q['questionType'])}',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF94A3B8),
+                          letterSpacing: 1,
+                        ),
+                      ),
                       const SizedBox(height: 8),
-                      Text(q['questionText'] ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1E293B))),
+                      Text(
+                        q['questionText'] ?? '',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF1E293B),
+                        ),
+                      ),
                       const SizedBox(height: 16),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: options.map((opt) {
-                          final isCorrectOpt = opt.toLowerCase() == (q['correctAnswer'] ?? '').toString().toLowerCase();
-                          final isUserOpt = opt.toLowerCase() == (q['userAnswer'] ?? '').toString().toLowerCase();
-                          
+                          final isCorrectOpt =
+                              opt.toLowerCase() ==
+                              (q['correctAnswer'] ?? '')
+                                  .toString()
+                                  .toLowerCase();
+                          final isUserOpt =
+                              opt.toLowerCase() ==
+                              (q['userAnswer'] ?? '').toString().toLowerCase();
+
                           Color bgColor = Colors.white;
                           Color textColor = const Color(0xFF64748B);
                           Color borderColor = const Color(0xFFE2E8F0);
@@ -394,17 +579,28 @@ class PracticeHistoryDetailPage extends StatelessWidget {
                           }
 
                           return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               color: bgColor,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: borderColor),
                             ),
-                            child: Text('$opt$labelExtra', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textColor)),
+                            child: Text(
+                              '$opt$labelExtra',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: textColor,
+                              ),
+                            ),
                           );
                         }).toList(),
                       ),
-                      if (q['aiExplanation'] != null || q['explanation'] != null) ...[
+                      if (q['aiExplanation'] != null ||
+                          q['explanation'] != null) ...[
                         const SizedBox(height: 16),
                         Container(
                           padding: const EdgeInsets.all(16),
@@ -415,10 +611,22 @@ class PracticeHistoryDetailPage extends StatelessWidget {
                           ),
                           child: RichText(
                             text: TextSpan(
-                              style: const TextStyle(fontSize: 14, color: Color(0xFF475569), height: 1.5),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFF475569),
+                                height: 1.5,
+                              ),
                               children: [
-                                const TextSpan(text: 'Giải thích: ', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF2563EB))),
-                                TextSpan(text: q['aiExplanation'] ?? q['explanation']),
+                                const TextSpan(
+                                  text: 'Giải thích: ',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFF2563EB),
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: q['aiExplanation'] ?? q['explanation'],
+                                ),
                               ],
                             ),
                           ),
@@ -437,9 +645,25 @@ class PracticeHistoryDetailPage extends StatelessWidget {
   Widget _buildStatColumn(String value, String label, Color color) {
     return Column(
       children: [
-        Text(value, style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: color, height: 1)),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 32,
+            fontWeight: FontWeight.w900,
+            color: color,
+            height: 1,
+          ),
+        ),
         const SizedBox(height: 4),
-        Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF94A3B8), letterSpacing: 1)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w900,
+            color: Color(0xFF94A3B8),
+            letterSpacing: 1,
+          ),
+        ),
       ],
     );
   }

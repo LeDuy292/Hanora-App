@@ -9,30 +9,34 @@ import 'upload_page.dart';
 import 'pronunciation_page.dart';
 import 'admin_page.dart';
 import 'vocabulary_page.dart';
+import 'ai_chat_page.dart';
+import 'notifications_page.dart';
 import 'services/document_api.dart';
 import 'services/vocabulary_api.dart';
 import 'services/practice_api.dart';
 import 'services/leaderboard_api.dart';
 import 'services/admin_api.dart';
 import 'services/flashcard_api.dart';
+import 'services/auth_api.dart';
 import 'utils.dart';
+
 class MainNavigationScreen extends StatefulWidget {
   final String? userName;
   final VoidCallback? onLogout;
 
-  const MainNavigationScreen({
-    super.key,
-    this.userName,
-    this.onLogout,
-  });
+  const MainNavigationScreen({super.key, this.userName, this.onLogout});
 
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
+  final GlobalKey<_ReviewTabState> _reviewTabKey = GlobalKey<_ReviewTabState>();
+  final GlobalKey<VocabularyPageState> _vocabularyTabKey =
+      GlobalKey<VocabularyPageState>();
   int _currentIndex = 0;
   bool _isDarkMode = false;
+  bool _isAdmin = false;
   String _dailyGoal = '90 phút';
   String _voiceSpeed = 'Bình thường';
 
@@ -89,14 +93,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void initState() {
     super.initState();
     _currentUserName = widget.userName ?? 'Học viên';
+    _loadCurrentUserRole();
     _pages = [
       DashboardPage(
         userName: _currentUserName,
         onLogout: widget.onLogout,
         embedMode: true,
       ),
-      const ReviewTab(),
-      const VocabularyPage(),
+      ReviewTab(key: _reviewTabKey),
+      VocabularyPage(
+        key: _vocabularyTabKey,
+        onFlashcardsChanged: () => _reviewTabKey.currentState?.refresh(),
+      ),
       ProfileTab(
         userName: _currentUserName,
         isDarkMode: _isDarkMode,
@@ -125,6 +133,38 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         },
       ),
     ];
+  }
+
+  void _selectTab(int index) {
+    setState(() => _currentIndex = index);
+    if (index == 1) _reviewTabKey.currentState?.refresh();
+    if (index == 2) _vocabularyTabKey.currentState?.loadVocabulary();
+  }
+
+  Future<void> _loadCurrentUserRole() async {
+    try {
+      final response = await AuthApi.getCurrentUser();
+      final rawUser = response['user'] is Map
+          ? response['user'] as Map
+          : response;
+      final role = (rawUser['role'] ?? rawUser['Role'] ?? '').toString();
+      final displayName =
+          (rawUser['displayName'] ??
+                  rawUser['DisplayName'] ??
+                  rawUser['username'] ??
+                  rawUser['Username'])
+              ?.toString();
+      if (!mounted) return;
+      setState(() {
+        _isAdmin = role.toLowerCase() == 'admin';
+        if (displayName != null && displayName.trim().isNotEmpty) {
+          _currentUserName = displayName.trim();
+        }
+      });
+    } catch (error) {
+      debugPrint('Không thể tải phân quyền người dùng: $error');
+      if (mounted) setState(() => _isAdmin = false);
+    }
   }
 
   void _showLogoutDialog() {
@@ -272,10 +312,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               color: _isDarkMode ? Colors.white70 : const Color(0xFF64748B),
             ),
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Bạn không có thông báo mới.'),
-                  behavior: SnackBarBehavior.floating,
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const NotificationsPage(),
                 ),
               );
             },
@@ -286,6 +326,22 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       body: IndexedStack(index: _currentIndex, children: _pages),
       drawer: _buildSideDrawer(context),
       bottomNavigationBar: _buildCustomBottomNavigationBar(),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'hanora-ai-chat',
+        backgroundColor: const Color(0xFF2563EB),
+        foregroundColor: Colors.white,
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const AiChatPage()),
+          );
+        },
+        icon: const Icon(Icons.auto_awesome_rounded),
+        label: const Text(
+          'Hanora AI',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
     );
   }
 
@@ -350,9 +406,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             ),
             onTap: () {
               Navigator.pop(context);
-              setState(() {
-                _currentIndex = 0;
-              });
+              _selectTab(0);
             },
           ),
           ListTile(
@@ -363,9 +417,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             ),
             onTap: () {
               Navigator.pop(context);
-              setState(() {
-                _currentIndex = 1;
-              });
+              _selectTab(1);
             },
           ),
           ListTile(
@@ -376,9 +428,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             ),
             onTap: () {
               Navigator.pop(context);
-              setState(() {
-                _currentIndex = 2;
-              });
+              _selectTab(2);
             },
           ),
           ListTile(
@@ -452,31 +502,56 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               );
             },
           ),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
           ListTile(
             leading: const Icon(
-              Icons.admin_panel_settings_rounded,
-              color: Color(0xFF005BAC),
+              Icons.auto_awesome_rounded,
+              color: Color(0xFF7C3AED),
             ),
             title: const Text(
-              'Quản trị (Admin)',
+              'Trợ lý Hanora AI',
               style: TextStyle(
-                color: Color(0xFF005BAC),
+                color: Color(0xFF7C3AED),
                 fontWeight: FontWeight.bold,
               ),
             ),
             subtitle: const Text(
-              'Quản lý hệ thống',
+              'Hỏi đáp tiếng Trung với AI',
               style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
             ),
             onTap: () {
               Navigator.pop(context);
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const AdminPage()),
+                MaterialPageRoute(builder: (context) => const AiChatPage()),
               );
             },
           ),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          if (_isAdmin)
+            ListTile(
+              leading: const Icon(
+                Icons.admin_panel_settings_rounded,
+                color: Color(0xFF005BAC),
+              ),
+              title: const Text(
+                'Quản trị (Admin)',
+                style: TextStyle(
+                  color: Color(0xFF005BAC),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              subtitle: const Text(
+                'Quản lý hệ thống',
+                style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const AdminPage()),
+                );
+              },
+            ),
           const Divider(height: 1, color: Color(0xFFF1F5F9)),
           ListTile(
             leading: const Icon(Icons.bolt_rounded, color: Color(0xFF6366F1)),
@@ -591,16 +666,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
     return InkWell(
       onTap: () {
-        setState(() {
-          _currentIndex = index;
-        });
-        // Force refresh vocabulary tab data when selected
-        if (index == 2) {
-          final vocabPageState = context.findAncestorStateOfType<VocabularyPageState>();
-          if (vocabPageState != null) {
-            vocabPageState.loadVocabulary();
-          }
-        }
+        _selectTab(index);
       },
       splashColor: Colors.transparent,
       highlightColor: Colors.transparent,
@@ -705,25 +771,28 @@ class _ReviewTabState extends State<ReviewTab>
       if (!mounted) return;
       if (decksData != null) {
         final List<Map<String, dynamic>> loadedDecks = [];
-        final List<Color> colors = [Colors.blue, Colors.green, Colors.purple, Colors.orange, Colors.red, Colors.teal];
+        final List<Color> colors = [
+          Colors.blue,
+          Colors.green,
+          Colors.purple,
+          Colors.orange,
+          Colors.red,
+          Colors.teal,
+        ];
         for (int i = 0; i < decksData.length; i++) {
           final d = decksData[i];
           final deckId = d['id'];
-          
-          final cardsData = await FlashcardApi.getUserFlashcards(deckId: deckId);
+
+          final cardsData = await FlashcardApi.getUserFlashcards(
+            deckId: deckId,
+          );
           final List<Map<String, dynamic>> cardsList = [];
           if (cardsData != null) {
             for (var c in cardsData) {
-              cardsList.add({
-                'id': c['id'],
-                'word': c['text'] ?? '',
-                'pinyin': c['pinyin'] ?? '',
-                'meaning': c['translation'] ?? '',
-                'example': c['examples'] != null && (c['examples'] as List).isNotEmpty ? c['examples'][0]['zhText'] ?? '' : '',
-              });
+              cardsList.add(_mapCard(c));
             }
           }
-          
+
           loadedDecks.add({
             'id': deckId,
             'name': d['name'] ?? '',
@@ -747,6 +816,337 @@ class _ReviewTabState extends State<ReviewTab>
         });
       }
     }
+  }
+
+  Map<String, dynamic> _mapCard(dynamic value) {
+    final card = value is Map
+        ? Map<String, dynamic>.from(value)
+        : <String, dynamic>{};
+    final examples = card['examples'];
+    String example = '';
+    if (examples is List && examples.isNotEmpty && examples.first is Map) {
+      final first = examples.first as Map;
+      example = (first['zhText'] ?? first['ZhText'] ?? '').toString();
+    }
+    return {
+      ...card,
+      'id': card['id'] ?? card['Id'],
+      'word': (card['text'] ?? card['word'] ?? card['Text'] ?? '').toString(),
+      'pinyin': (card['pinyin'] ?? card['Pinyin'] ?? '').toString(),
+      'meaning':
+          (card['translation'] ?? card['meaning'] ?? card['Translation'] ?? '')
+              .toString(),
+      'example': example,
+    };
+  }
+
+  int? _intValue(dynamic value) =>
+      value is int ? value : int.tryParse(value?.toString() ?? '');
+
+  void _openDeck(int index, String mode) {
+    final words = _decks[index]['words'] as List;
+    if (words.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bộ thẻ này chưa có từ vựng.')),
+      );
+      return;
+    }
+    setState(() {
+      _activeDeckIndex = index;
+      _studyMode = mode;
+      _currentCardIndex = 0;
+      _isFlipped = false;
+    });
+    _flipController.reset();
+  }
+
+  Future<void> _startSrs(int index) async {
+    final deckId = _intValue(_decks[index]['id']);
+    if (deckId == null) return;
+    setState(() => _isLoading = true);
+    try {
+      final data = await FlashcardApi.getReviewCards(deckId: deckId);
+      if (!mounted) return;
+      final cards = (data ?? []).map(_mapCard).toList();
+      if (cards.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Hiện chưa có thẻ đến hạn ôn SRS.')),
+        );
+        return;
+      }
+      setState(() {
+        _decks[index]['words'] = cards;
+        _decks[index]['count'] = cards.length;
+      });
+      _openDeck(index, 'srs');
+    } catch (error) {
+      if (mounted) _showActionError('Không tải được phiên học', error);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _showActionError(String prefix, Object error) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '$prefix: ${error.toString().replaceFirst('Exception: ', '')}',
+        ),
+        backgroundColor: const Color(0xFFDC2626),
+      ),
+    );
+  }
+
+  Future<void> _handleDeckAction(String action, int index) async {
+    switch (action) {
+      case 'view':
+        await _showDeckWords(index);
+        return;
+      case 'add':
+        await _showAddWords(index);
+        return;
+      case 'edit':
+        await _showEditDeck(index);
+        return;
+      case 'duplicate':
+        await _duplicateDeck(index);
+        return;
+      case 'delete':
+        await _deleteDeck(index);
+        return;
+    }
+  }
+
+  Future<void> _showEditDeck(int index) async {
+    final deck = _decks[index];
+    final name = TextEditingController(text: deck['name']?.toString() ?? '');
+    final description = TextEditingController(
+      text: deck['desc']?.toString() ?? '',
+    );
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sửa bộ thẻ'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: name,
+              decoration: const InputDecoration(labelText: 'Tên bộ thẻ'),
+            ),
+            TextField(
+              controller: description,
+              decoration: const InputDecoration(labelText: 'Mô tả'),
+              maxLines: 3,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true || name.text.trim().isEmpty) return;
+    final id = _intValue(deck['id']);
+    if (id == null) return;
+    try {
+      await FlashcardApi.updateDeck(
+        id,
+        name.text.trim(),
+        description.text.trim(),
+      );
+      await refresh();
+    } catch (error) {
+      if (mounted) _showActionError('Không sửa được bộ thẻ', error);
+    }
+  }
+
+  Future<void> _showAddWords(int index) async {
+    final controller = TextEditingController();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Thêm từ vào bộ thẻ'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 5,
+          decoration: const InputDecoration(
+            hintText: 'Nhập từ, cách nhau bằng dấu phẩy hoặc xuống dòng',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Thêm'),
+          ),
+        ],
+      ),
+    );
+    final words = controller.text
+        .split(RegExp(r'[,;\n]+'))
+        .map((word) => word.trim())
+        .where((word) => word.isNotEmpty)
+        .toSet()
+        .toList();
+    if (accepted != true || words.isEmpty) return;
+    final id = _intValue(_decks[index]['id']);
+    if (id == null) return;
+    try {
+      final result = await FlashcardApi.bulkAddCards(deckId: id, words: words);
+      if (result?['success'] != true)
+        throw Exception('Không có từ nào được thêm.');
+      await refresh();
+    } catch (error) {
+      if (mounted) _showActionError('Không thêm được từ', error);
+    }
+  }
+
+  Future<void> _duplicateDeck(int index) async {
+    final id = _intValue(_decks[index]['id']);
+    if (id == null) return;
+    try {
+      await FlashcardApi.duplicateDeck(id);
+      await refresh();
+    } catch (error) {
+      if (mounted) _showActionError('Không sao chép được bộ thẻ', error);
+    }
+  }
+
+  Future<void> _deleteDeck(int index) async {
+    final deck = _decks[index];
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Xóa bộ thẻ?'),
+        content: Text('Bạn có chắc muốn xóa "${deck['name']}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true) return;
+    final id = _intValue(deck['id']);
+    if (id == null) return;
+    try {
+      await FlashcardApi.deleteDeck(id);
+      await refresh();
+    } catch (error) {
+      if (mounted) _showActionError('Không xóa được bộ thẻ', error);
+    }
+  }
+
+  Future<void> _showDeckWords(int index) async {
+    final deck = _decks[index];
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final cards = deck['words'] as List;
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.sizeOf(context).height * 0.78,
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(
+                      '${deck['name']} (${cards.length} thẻ)',
+                      style: const TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                    trailing: IconButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: cards.isEmpty
+                        ? const Center(child: Text('Bộ thẻ chưa có từ.'))
+                        : ListView.separated(
+                            itemCount: cards.length,
+                            separatorBuilder: (_, _) =>
+                                const Divider(height: 1),
+                            itemBuilder: (context, cardIndex) {
+                              final card = cards[cardIndex] as Map;
+                              return ListTile(
+                                title: Text(
+                                  (card['word'] ?? '').toString(),
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${card['pinyin'] ?? ''} · ${card['meaning'] ?? ''}',
+                                ),
+                                trailing: IconButton(
+                                  tooltip: 'Xóa thẻ',
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    color: Color(0xFFDC2626),
+                                  ),
+                                  onPressed: () async {
+                                    final cardId = _intValue(card['id']);
+                                    if (cardId == null) return;
+                                    try {
+                                      await FlashcardApi.removeCard(cardId);
+                                      cards.removeAt(cardIndex);
+                                      deck['count'] = cards.length;
+                                      if (mounted) setState(() {});
+                                      setSheetState(() {});
+                                    } catch (error) {
+                                      if (mounted)
+                                        _showActionError(
+                                          'Không xóa được thẻ',
+                                          error,
+                                        );
+                                    }
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> refresh() async {
+    if (!mounted) return;
+    setState(() {
+      _activeDeckIndex = -1;
+      _currentCardIndex = 0;
+      _studyMode = '';
+    });
+    await _loadDecks();
   }
 
   @override
@@ -894,7 +1294,19 @@ class _ReviewTabState extends State<ReviewTab>
   }
 
   // Navigation handlers
-  void _nextCard(bool mastered, List words) {
+  Future<void> _nextCard(bool mastered, List words) async {
+    if (_studyMode == 'srs' && words.isNotEmpty) {
+      final current = words[_currentCardIndex] as Map;
+      final cardId = _intValue(current['id']);
+      if (cardId != null) {
+        try {
+          await FlashcardApi.submitReview(cardId, mastered ? 0 : 1, 0);
+        } catch (error) {
+          if (mounted) _showActionError('Không lưu được kết quả ôn tập', error);
+          return;
+        }
+      }
+    }
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -939,8 +1351,16 @@ class _ReviewTabState extends State<ReviewTab>
       return _buildDeckList();
     }
 
+    if (_activeDeckIndex < 0 || _activeDeckIndex >= _decks.length) {
+      return _buildDeckList();
+    }
+
     final deck = _decks[_activeDeckIndex];
     final words = deck['words'] as List;
+
+    if (words.isEmpty) {
+      return _buildEmptyDeckScreen(deck);
+    }
 
     if (_studyMode.isEmpty) {
       return _buildModeSelectorScreen(deck);
@@ -950,6 +1370,7 @@ class _ReviewTabState extends State<ReviewTab>
 
     switch (_studyMode) {
       case 'flashcard':
+      case 'srs':
         return _buildFlashcardScreen(deck, currentWord, words);
       case 'write':
         return _buildWriteScreen(deck, currentWord, words);
@@ -1019,8 +1440,13 @@ class _ReviewTabState extends State<ReviewTab>
                   itemBuilder: (context, index) {
                     final deck = _decks[index];
                     final Color deckColor = deck['color'];
-                    final double progressPercent =
-                        (deck['progress'] / deck['count']) * 100;
+                    final double deckCount =
+                        (deck['count'] as num?)?.toDouble() ?? 0;
+                    final double deckProgress =
+                        (deck['progress'] as num?)?.toDouble() ?? 0;
+                    final double progressFactor = deckCount > 0
+                        ? (deckProgress / deckCount).clamp(0.0, 1.0)
+                        : 0.0;
 
                     return Container(
                       decoration: BoxDecoration(
@@ -1039,6 +1465,17 @@ class _ReviewTabState extends State<ReviewTab>
                         borderRadius: BorderRadius.circular(20),
                         child: InkWell(
                           onTap: () {
+                            final words = deck['words'] as List;
+                            if (words.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Bộ thẻ này chưa có từ. Hãy thêm từ trong Sổ tay từ vựng.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
                             setState(() {
                               _activeDeckIndex = index;
                               _studyMode = ''; // Go to selector
@@ -1071,13 +1508,49 @@ class _ReviewTabState extends State<ReviewTab>
                                         ),
                                       ),
                                     ),
-                                    Text(
-                                      '${deck['count']} thẻ',
-                                      style: const TextStyle(
-                                        color: Color(0xFF64748B),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          '${deck['count']} thẻ',
+                                          style: const TextStyle(
+                                            color: Color(0xFF64748B),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        PopupMenuButton<String>(
+                                          tooltip: 'Quản lý bộ thẻ',
+                                          onSelected: (action) =>
+                                              _handleDeckAction(action, index),
+                                          itemBuilder: (context) => const [
+                                            PopupMenuItem(
+                                              value: 'view',
+                                              child: Text('Xem danh sách từ'),
+                                            ),
+                                            PopupMenuItem(
+                                              value: 'add',
+                                              child: Text('Thêm từ'),
+                                            ),
+                                            PopupMenuItem(
+                                              value: 'edit',
+                                              child: Text('Sửa thông tin'),
+                                            ),
+                                            PopupMenuItem(
+                                              value: 'duplicate',
+                                              child: Text('Sao chép bộ thẻ'),
+                                            ),
+                                            PopupMenuItem(
+                                              value: 'delete',
+                                              child: Text('Xóa bộ thẻ'),
+                                            ),
+                                          ],
+                                          icon: const Icon(
+                                            Icons.more_horiz_rounded,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -1122,7 +1595,7 @@ class _ReviewTabState extends State<ReviewTab>
                                   ),
                                   alignment: Alignment.centerLeft,
                                   child: FractionallySizedBox(
-                                    widthFactor: progressPercent / 100,
+                                    widthFactor: progressFactor,
                                     child: Container(
                                       decoration: BoxDecoration(
                                         color: deckColor,
@@ -1130,6 +1603,29 @@ class _ReviewTabState extends State<ReviewTab>
                                       ),
                                     ),
                                   ),
+                                ),
+                                const SizedBox(height: 14),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        onPressed: () =>
+                                            _openDeck(index, 'flashcard'),
+                                        icon: const Icon(Icons.layers_outlined),
+                                        label: const Text('ĐỌC THẺ'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: FilledButton.icon(
+                                        onPressed: () => _startSrs(index),
+                                        icon: const Icon(
+                                          Icons.menu_book_rounded,
+                                        ),
+                                        label: const Text('HỌC TỪ'),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -1140,6 +1636,42 @@ class _ReviewTabState extends State<ReviewTab>
                   },
                 ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyDeckScreen(Map<String, dynamic> deck) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.style_outlined,
+              size: 64,
+              color: Color(0xFF94A3B8),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              (deck['name'] ?? 'Bộ thẻ').toString(),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Bộ thẻ này chưa có từ vựng.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () => setState(() => _activeDeckIndex = -1),
+              icon: const Icon(Icons.arrow_back_rounded),
+              label: const Text('Quay lại danh sách'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1322,7 +1854,7 @@ class _ReviewTabState extends State<ReviewTab>
   // 3. FLASHCARDS STUDY MODE
   Widget _buildFlashcardScreen(
     Map<String, dynamic> deck,
-    Map<String, String> currentWord,
+    Map<String, dynamic> currentWord,
     List words,
   ) {
     return Padding(
@@ -1460,7 +1992,7 @@ class _ReviewTabState extends State<ReviewTab>
   // 4. WRITE STUDY MODE
   Widget _buildWriteScreen(
     Map<String, dynamic> deck,
-    Map<String, String> currentWord,
+    Map<String, dynamic> currentWord,
     List words,
   ) {
     final Color orange = const Color(0xFFF59E0B);
@@ -1607,19 +2139,39 @@ class _ReviewTabState extends State<ReviewTab>
           // Submit Actions
           if (!_writeChecked)
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 final ans = _writeController.text.trim().toLowerCase();
                 if (ans.isEmpty) return;
 
-                final correctMeaning = safeString(currentWord['meaning']).toLowerCase();
-                final correctPinyin = safeString(currentWord['pinyin']).toLowerCase();
+                final correctMeaning = safeString(
+                  currentWord['meaning'],
+                ).toLowerCase();
+                final correctPinyin = safeString(
+                  currentWord['pinyin'],
+                ).toLowerCase();
 
+                final cardId = _intValue(currentWord['id']);
+                bool isCorrect =
+                    ans == correctMeaning ||
+                    ans == correctPinyin ||
+                    correctMeaning.contains(ans);
+                if (cardId != null) {
+                  try {
+                    final result = await FlashcardApi.submitWriteAnswer(
+                      cardId,
+                      _writeController.text.trim(),
+                    );
+                    isCorrect = result?['isCorrect'] == true;
+                  } catch (error) {
+                    if (mounted)
+                      _showActionError('Không chấm được câu trả lời', error);
+                    return;
+                  }
+                }
+                if (!mounted) return;
                 setState(() {
                   _writeChecked = true;
-                  _writeCorrect =
-                      ans == correctMeaning ||
-                      ans == correctPinyin ||
-                      correctMeaning.contains(ans);
+                  _writeCorrect = isCorrect;
                 });
               },
               style: ElevatedButton.styleFrom(
@@ -1860,7 +2412,7 @@ class _ReviewTabState extends State<ReviewTab>
   // 6. QUIZ STUDY MODE
   Widget _buildQuizScreen(
     Map<String, dynamic> deck,
-    Map<String, String> currentWord,
+    Map<String, dynamic> currentWord,
     List words,
   ) {
     final Color indigo = const Color(0xFF6366F1);
@@ -2113,7 +2665,9 @@ class _ReviewTabState extends State<ReviewTab>
           ),
           child: FractionallySizedBox(
             alignment: Alignment.centerLeft,
-            widthFactor: (_currentCardIndex + 1) / words.length,
+            widthFactor: words.isEmpty
+                ? 0.0
+                : ((_currentCardIndex + 1) / words.length).clamp(0.0, 1.0),
             child: Container(color: deck['color']),
           ),
         ),
@@ -2242,9 +2796,7 @@ class _DictionaryTabState extends State<DictionaryTab> {
   final List<String> _selectedWordKeys = [];
   final Map<String, bool> _starredState = {};
 
-  final List<String> _sources = [
-    'Tất cả',
-  ];
+  final List<String> _sources = ['Tất cả'];
 
   @override
   void initState() {
@@ -2267,54 +2819,66 @@ class _DictionaryTabState extends State<DictionaryTab> {
       final data = await VocabularyApi.getNotebookWords();
       if (!mounted) return;
       setState(() {
-        _words = data.map((w) {
-          final srsLevel = w['srsLevel'];
-          
-          final rawTranslation = w['translation']?.toString() ?? '';
-          String displayMeaning = rawTranslation;
-          if (rawTranslation.startsWith('[') && rawTranslation.endsWith(']')) {
-            try {
-              final List decoded = jsonDecode(rawTranslation);
-              final List<String> meaningsList = [];
-              for (var m in decoded) {
-                if (m is Map) {
-                  meaningsList.add(m['meaning']?.toString() ?? '');
-                } else {
-                  meaningsList.add(m.toString());
-                }
+        _words = data
+            .map((w) {
+              final srsLevel = w['srsLevel'];
+
+              final rawTranslation = w['translation']?.toString() ?? '';
+              String displayMeaning = rawTranslation;
+              if (rawTranslation.startsWith('[') &&
+                  rawTranslation.endsWith(']')) {
+                try {
+                  final List decoded = jsonDecode(rawTranslation);
+                  final List<String> meaningsList = [];
+                  for (var m in decoded) {
+                    if (m is Map) {
+                      meaningsList.add(m['meaning']?.toString() ?? '');
+                    } else {
+                      meaningsList.add(m.toString());
+                    }
+                  }
+                  displayMeaning = meaningsList
+                      .where((m) => m.isNotEmpty)
+                      .join(', ');
+                } catch (_) {}
               }
-              displayMeaning = meaningsList.where((m) => m.isNotEmpty).join(', ');
-            } catch (_) {}
-          }
 
-          // Map level dynamically to HSK levels if possible, or fallback to HSK 1/Other
-          String hskLevel = 'HSK 1';
-          if (w['hskLevel'] != null) {
-            hskLevel = 'HSK ${w['hskLevel']}';
-          } else if (w['masteryLevel'] != null) {
-            hskLevel = 'HSK ${w['masteryLevel']}';
-          } else if (srsLevel != null) {
-            hskLevel = 'HSK $srsLevel';
-          }
+              // Map level dynamically to HSK levels if possible, or fallback to HSK 1/Other
+              String hskLevel = 'HSK 1';
+              if (w['hskLevel'] != null) {
+                hskLevel = 'HSK ${w['hskLevel']}';
+              } else if (w['masteryLevel'] != null) {
+                hskLevel = 'HSK ${w['masteryLevel']}';
+              } else if (srsLevel != null) {
+                hskLevel = 'HSK $srsLevel';
+              }
 
-          return {
-            'id': w['id'],
-            'userVocabularyId': w['userVocabularyId'],
-            'word': w['text'] ?? '',
-            'pinyin': w['pinyin'] ?? '',
-            'meaning': displayMeaning,
-            'level': hskLevel,
-            'source': w['documentTitle'] ?? 'Sổ tay cá nhân',
-            'starred': w['isFavorite'] ?? false,
-            'difficulty': srsLevel != null ? 'Level $srsLevel' : 'Chưa học',
-            'date': w['nextReviewDate'] ?? '',
-            'example': w['examples'] != null && (w['examples'] as List).isNotEmpty ? w['examples'][0]['zhText'] ?? '' : '',
-            'examplePinyin': '',
-            'exampleMeaning': w['examples'] != null && (w['examples'] as List).isNotEmpty ? w['examples'][0]['viText'] ?? '' : '',
-            'context': w['personalNote'] ?? '',
-            'srs': srsLevel ?? 0,
-          };
-        }).toList().cast<Map<String, dynamic>>();
+              return {
+                'id': w['id'],
+                'userVocabularyId': w['userVocabularyId'],
+                'word': w['text'] ?? '',
+                'pinyin': w['pinyin'] ?? '',
+                'meaning': displayMeaning,
+                'level': hskLevel,
+                'source': w['documentTitle'] ?? 'Sổ tay cá nhân',
+                'starred': w['isFavorite'] ?? false,
+                'difficulty': srsLevel != null ? 'Level $srsLevel' : 'Chưa học',
+                'date': w['nextReviewDate'] ?? '',
+                'example':
+                    w['examples'] != null && (w['examples'] as List).isNotEmpty
+                    ? w['examples'][0]['zhText'] ?? ''
+                    : '',
+                'examplePinyin': '',
+                'exampleMeaning':
+                    w['examples'] != null && (w['examples'] as List).isNotEmpty
+                    ? w['examples'][0]['viText'] ?? ''
+                    : '',
+                'context': w['personalNote'] ?? '',
+                'srs': srsLevel ?? 0,
+              };
+            })
+            .toList()
+            .cast<Map<String, dynamic>>();
 
         _starredState.clear();
         for (final item in _words) {
@@ -2511,7 +3075,8 @@ class _DictionaryTabState extends State<DictionaryTab> {
                               color: Color(0xFF2563EB),
                               size: 28,
                             ),
-                            onPressed: () => _speakWord(safeString(item['word'])),
+                            onPressed: () =>
+                                _speakWord(safeString(item['word'])),
                           ),
                           IconButton(
                             icon: Icon(
@@ -2635,7 +3200,11 @@ class _DictionaryTabState extends State<DictionaryTab> {
                         safeString(item['difficulty']),
                         Colors.teal,
                       ),
-                      _buildMetaBlock('Nguồn', safeString(item['source']), Colors.blue),
+                      _buildMetaBlock(
+                        'Nguồn',
+                        safeString(item['source']),
+                        Colors.blue,
+                      ),
                       _buildMetaBlock(
                         'Tiến độ SRS',
                         'Level ${item['srs']}/5',
@@ -2844,7 +3413,11 @@ class _DictionaryTabState extends State<DictionaryTab> {
             ElevatedButton(
               onPressed: () async {
                 final List<int> idsToDelete = _words
-                    .where((w) => _selectedWordKeys.contains(w['word']) && w['userVocabularyId'] != null)
+                    .where(
+                      (w) =>
+                          _selectedWordKeys.contains(w['word']) &&
+                          w['userVocabularyId'] != null,
+                    )
                     .map((w) => w['userVocabularyId'] as int)
                     .toList();
                 if (idsToDelete.isNotEmpty) {
@@ -2897,8 +3470,12 @@ class _DictionaryTabState extends State<DictionaryTab> {
       if (_searchQuery.isNotEmpty) {
         final query = _searchQuery.toLowerCase().trim();
         final matchesWord = safeString(w['word']).toLowerCase().contains(query);
-        final matchesPinyin = safeString(w['pinyin']).toLowerCase().contains(query);
-        final matchesMeaning = safeString(w['meaning']).toLowerCase().contains(query);
+        final matchesPinyin = safeString(
+          w['pinyin'],
+        ).toLowerCase().contains(query);
+        final matchesMeaning = safeString(
+          w['meaning'],
+        ).toLowerCase().contains(query);
         if (!matchesWord && !matchesPinyin && !matchesMeaning) return false;
       }
       return true;
@@ -3251,16 +3828,16 @@ class _DictionaryTabState extends State<DictionaryTab> {
                         ),
                       )
                     : paginatedList.isEmpty
-                        ? const Center(
-                            child: Text(
-                              'Sổ tay trống hoặc không tìm thấy từ vựng.',
-                              style: TextStyle(
-                                color: Color(0xFF64748B),
-                                fontSize: 13,
-                              ),
-                            ),
-                          )
-                        : ListView.separated(
+                    ? const Center(
+                        child: Text(
+                          'Sổ tay trống hoặc không tìm thấy từ vựng.',
+                          style: TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 13,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
                         physics: const BouncingScrollPhysics(),
                         itemCount: paginatedList.length,
                         separatorBuilder: (context, index) =>

@@ -7,10 +7,10 @@ class ApiClient {
   // Use 10.0.2.2 for Android Emulator, localhost for iOS Simulator/Web
   static String get baseUrl {
     if (kIsWeb) {
-      return 'http://localhost:5187/api';
+      return 'https://hanora-website-production.up.railway.app/api';
     }
     // Change this to your production API URL when deploying
-    return 'http://10.0.2.2:5187/api';
+    return 'https://hanora-website-production.up.railway.app/api';
   }
 
   /// Resolve relative upload url to absolute url

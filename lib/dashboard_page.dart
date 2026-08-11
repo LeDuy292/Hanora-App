@@ -99,7 +99,7 @@ class _DashboardPageState extends State<DashboardPage>
           _level = data['level'] ?? 1;
           _wordsSaved = data['wordsSaved'] ?? 0;
           _reviewToday = data['reviewToday'] ?? 0;
-          
+
           final dailyGoalObj = data['dailyGoal'];
           if (dailyGoalObj != null && dailyGoalObj is Map) {
             _targetMinutes = dailyGoalObj['target'] ?? 30;
@@ -121,7 +121,15 @@ class _DashboardPageState extends State<DashboardPage>
                 try {
                   final dt = DateTime.parse(dateStr);
                   final weekday = dt.weekday;
-                  final labels = {1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7', 7: 'CN'};
+                  final labels = {
+                    1: 'T2',
+                    2: 'T3',
+                    3: 'T4',
+                    4: 'T5',
+                    5: 'T6',
+                    6: 'T7',
+                    7: 'CN',
+                  };
                   dayLabel = labels[weekday] ?? '';
                 } catch (_) {}
               }
@@ -139,9 +147,14 @@ class _DashboardPageState extends State<DashboardPage>
           if (activeDaysList != null && activeDaysList is List) {
             // activeDaysThisWeek contains string dates. Let's map to Monday-Sunday booleans
             final today = DateTime.now();
-            final startOfWeek = today.subtract(Duration(days: (today.weekday - 1)));
+            final startOfWeek = today.subtract(
+              Duration(days: (today.weekday - 1)),
+            );
             _activeDays = List.generate(7, (index) {
-              final targetDayStr = startOfWeek.add(Duration(days: index)).toString().substring(0, 10);
+              final targetDayStr = startOfWeek
+                  .add(Duration(days: index))
+                  .toString()
+                  .substring(0, 10);
               return activeDaysList.contains(targetDayStr);
             });
           } else {
@@ -180,22 +193,35 @@ class _DashboardPageState extends State<DashboardPage>
           _achievements.clear();
         });
       }
-      
+
       // Fetch leaderboard
       try {
-        final leaderboardData = await LeaderboardApi.getLeaderboard(period: 'weekly');
-        if (mounted && leaderboardData.isNotEmpty) {
+        final leaderboardData = await LeaderboardApi.getLeaderboard(
+          period: 'weekly',
+        );
+        final top3 = leaderboardData['top3'] is List
+            ? leaderboardData['top3'] as List
+            : const [];
+        final rankings = leaderboardData['rankings'] is List
+            ? leaderboardData['rankings'] as List
+            : const [];
+        final rows = [...top3, ...rankings];
+        if (mounted) {
           setState(() {
-            _leaderboardUsers = leaderboardData.asMap().entries.map((entry) {
-              final idx = entry.key;
-              final u = entry.value;
+            _leaderboardUsers = rows.whereType<Map>().map((raw) {
+              final u = Map<String, dynamic>.from(raw);
               return {
-                'displayName': u['displayName']?.toString() ?? u['username']?.toString() ?? 'Học viên',
+                'displayName':
+                    u['displayName']?.toString() ??
+                    u['username']?.toString() ??
+                    'Học viên',
                 'level': u['level'] ?? 1,
                 'streak': u['streak'] ?? 0,
-                'score': u['xp'] ?? 0,
-                'rank': idx + 1,
-                'isMe': u['username']?.toString() == widget.userName || u['displayName']?.toString() == widget.userName,
+                'score': u['score'] ?? u['xp'] ?? 0,
+                'rank': u['rank'] ?? 0,
+                'isMe':
+                    u['username']?.toString() == widget.userName ||
+                    u['displayName']?.toString() == widget.userName,
               };
             }).toList();
           });
@@ -404,10 +430,9 @@ class _DashboardPageState extends State<DashboardPage>
         ? math.min(((totalMinsToday / _targetMinutes) * 100).round(), 100)
         : 0;
 
-    final double levelProgressPercent = math.min(
-      (_xp / _nextLevelXp) * 100,
-      100,
-    );
+    final double levelProgressPercent = _nextLevelXp > 0
+        ? ((_xp / _nextLevelXp) * 100).clamp(0.0, 100.0)
+        : 0.0;
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAF8FF),
@@ -598,7 +623,7 @@ class _DashboardPageState extends State<DashboardPage>
             child: Align(
               alignment: Alignment.centerLeft,
               child: FractionallySizedBox(
-                widthFactor: levelProgressPercent / 100,
+                widthFactor: (levelProgressPercent / 100).clamp(0.0, 1.0),
                 child: Container(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
@@ -1634,7 +1659,9 @@ class _DashboardPageState extends State<DashboardPage>
                           ? const Color(0xFFBFDBFE)
                           : const Color(0xFFF1F5F9),
                       child: Text(
-                        (user['displayName'] ?? user['username'] ?? 'H').toString().substring(0, 1),
+                        (user['displayName'] ?? user['username'] ?? 'H')
+                            .toString()
+                            .substring(0, 1),
                         style: TextStyle(
                           color: isMe
                               ? const Color(0xFF1E40AF)
@@ -1652,7 +1679,9 @@ class _DashboardPageState extends State<DashboardPage>
                           Row(
                             children: [
                               Text(
-                                user['displayName'] ?? user['username'] ?? 'Học viên',
+                                user['displayName'] ??
+                                    user['username'] ??
+                                    'Học viên',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,

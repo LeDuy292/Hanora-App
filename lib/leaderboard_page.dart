@@ -25,9 +25,11 @@ class _QuizUser {
 
 class _LeaderboardPageState extends State<LeaderboardPage> {
   String _activePeriod = 'weekly'; // 'global', 'weekly', 'monthly'
-  String _activeCriteria = 'default'; // 'default' (XP), 'vocab', 'practice', 'reading', 'pronunciation'
+  String _activeCriteria =
+      'default'; // 'default' (XP), 'vocabulary', 'practice', 'reading', 'pronunciation'
   bool _isLoading = false;
   List<_QuizUser> _users = [];
+  _QuizUser? _currentUser;
 
   @override
   void initState() {
@@ -46,39 +48,34 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
         criteria: _activeCriteria,
       );
       if (!mounted) return;
+      final top3 = data['top3'] is List ? data['top3'] as List : const [];
+      final rankings = data['rankings'] is List
+          ? data['rankings'] as List
+          : const [];
+      final allRows = [...top3, ...rankings];
+      final parsedUsers =
+          allRows
+              .whereType<Map>()
+              .map((row) => _parseUser(Map<String, dynamic>.from(row)))
+              .toList()
+            ..sort((a, b) => a.rank.compareTo(b.rank));
+      final currentData = data['currentUser'];
       setState(() {
-        _users = data.asMap().entries.map((entry) {
-          final idx = entry.key;
-          final u = entry.value;
-          
-          String secVal = '';
-          if (_activeCriteria == 'vocab') {
-            secVal = '${u['wordsSaved'] ?? 0} từ vựng';
-          } else {
-            secVal = '${u['xp'] ?? 0} XP';
-          }
-
-          return _QuizUser(
-            name: u['displayName']?.toString() ?? u['username']?.toString() ?? 'Học viên',
-            score: u['xp'] ?? 0,
-            rank: idx + 1,
-            secondaryValue: secVal,
-          );
-        }).toList();
+        _users = parsedUsers;
+        _currentUser = currentData is Map
+            ? _parseUser(Map<String, dynamic>.from(currentData))
+            : null;
       });
     } catch (e) {
       debugPrint('Error loading leaderboard: $e');
-      // Fallback to mock data when API fails
       if (!mounted) return;
       setState(() {
-        _users = [
-          _QuizUser(name: 'Trần Văn Tùng', score: 1680, rank: 1, secondaryValue: '1680 XP'),
-          _QuizUser(name: 'Nguyễn Minh Anh', score: 1050, rank: 2, secondaryValue: '1050 XP'),
-          _QuizUser(name: 'Lê Thị Mai', score: 950, rank: 3, secondaryValue: '950 XP'),
-          _QuizUser(name: 'Phạm Hồng Nam', score: 720, rank: 4, secondaryValue: '720 XP'),
-          _QuizUser(name: 'Đỗ Hoàng Long', score: 540, rank: 5, secondaryValue: '540 XP'),
-        ];
+        _users = [];
+        _currentUser = null;
       });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Không tải được bảng xếp hạng: $e')),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -86,6 +83,28 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
         });
       }
     }
+  }
+
+  _QuizUser _parseUser(Map<String, dynamic> user) {
+    final scoreValue = user['score'] ?? user['Score'] ?? user['xp'] ?? 0;
+    final rankValue = user['rank'] ?? user['Rank'] ?? 0;
+    final secondary = user['secondaryValue'] ?? user['SecondaryValue'];
+    return _QuizUser(
+      name:
+          (user['displayName'] ??
+                  user['DisplayName'] ??
+                  user['username'] ??
+                  user['Username'] ??
+                  'Học viên')
+              .toString(),
+      score: scoreValue is num
+          ? scoreValue.round()
+          : double.tryParse(scoreValue.toString())?.round() ?? 0,
+      rank: rankValue is num
+          ? rankValue.toInt()
+          : int.tryParse(rankValue.toString()) ?? 0,
+      secondaryValue: secondary?.toString() ?? '${user['xp'] ?? 0} XP',
+    );
   }
 
   @override
@@ -102,7 +121,9 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
         ? activeList.firstWhere((u) => u.rank == 3, orElse: () => activeList[2])
         : null;
 
-    final otherRankings = activeList.length > 3 ? activeList.where((u) => u.rank > 3).toList() : <_QuizUser>[];
+    final otherRankings = activeList.length > 3
+        ? activeList.where((u) => u.rank > 3).toList()
+        : <_QuizUser>[];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -125,7 +146,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // 1. BANNER & PERSONAL CARD
-            _buildPersonalRankCard(activeList),
+            _buildPersonalRankCard(),
             const SizedBox(height: 20),
 
             // 2. PERIOD & CRITERIA FILTERS BAR
@@ -271,13 +292,10 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
   }
 
   // Banner Personal Rank display
-  Widget _buildPersonalRankCard(List<_QuizUser> users) {
-    final currentUser = users.isNotEmpty
-        ? users.firstWhere(
-            (u) => u.name == 'Học viên Hanora',
-            orElse: () => users[0],
-          )
-        : _QuizUser(name: widget.userName, score: 0, rank: 1, secondaryValue: '');
+  Widget _buildPersonalRankCard() {
+    final currentUser =
+        _currentUser ??
+        _QuizUser(name: widget.userName, score: 0, rank: 0, secondaryValue: '');
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -350,7 +368,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '#${currentUser.rank}',
+                  currentUser.rank > 0 ? '#${currentUser.rank}' : '--',
                   style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
@@ -403,7 +421,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
             children: [
               _buildCriteriaChip('default', 'Tổng Điểm', Icons.stars_rounded),
               const SizedBox(width: 8),
-              _buildCriteriaChip('vocab', 'Từ Vựng', Icons.book_rounded),
+              _buildCriteriaChip('vocabulary', 'Từ Vựng', Icons.book_rounded),
               const SizedBox(width: 8),
               _buildCriteriaChip('practice', 'Luyện Tập', Icons.layers_rounded),
               const SizedBox(width: 8),
